@@ -222,8 +222,21 @@ Semua endpoint:
 - Membaca header `Authorization: Bearer <Firebase ID token>`, diverifikasi dengan `admin.auth().verifyIdToken()`.
   Tamu dikenali dari `decoded.firebase.sign_in_provider === "anonymous"`.
 - Mengembalikan error seragam: `{ "error": { "code": "...", "message": "...", "availableAt"?: "ISO" } }`.
-  Kode: `UNAUTHENTICATED`, `TRIAL_LIMIT`, `LEVEL_LOCKED`, `RUN_NOT_FOUND`, `TOO_FAST`, `COOLDOWN`,
-  `NICKNAME_TAKEN`, `NICKNAME_INVALID`, `AVATAR_INVALID`, `MERGE_TICKET_INVALID`.
+  Kode: `UNAUTHENTICATED`, `INVALID_REQUEST`, `TRIAL_LIMIT`, `LEVEL_LOCKED`, `RUN_NOT_FOUND`, `TOO_FAST`, `COOLDOWN`,
+  `NICKNAME_TAKEN`, `NICKNAME_INVALID`, `AVATAR_INVALID`, `MERGE_TICKET_INVALID`, `INTERNAL`.
+  Pembentuknya `apiError(code, message, extra?)` di `src/lib/api/errors.ts`; pesan dalam bahasa Indonesia.
+
+  | Kode | Status | Kapan |
+  |---|---|---|
+  | `UNAUTHENTICATED` | 401 | header `Authorization` tidak ada, atau ID token tidak valid |
+  | `INVALID_REQUEST` | 400 | input gagal validasi `zod` (misalnya `levelId` bukan bilangan bulat 1–20, `runId` bukan UUID) |
+  | `TRIAL_LIMIT` | 403 | tamu meminta level di atas 3 |
+  | `LEVEL_LOCKED` | 403 | level sebelumnya belum selesai |
+  | `RUN_NOT_FOUND` | 404 | `runId` bukan `activeRun` saat ini, atau run sudah kedaluwarsa |
+  | `TOO_FAST` | 422 | durasi run di bawah batas wajar |
+  | `INTERNAL` | 500 | galat tak terduga; detailnya tidak dikirim ke klien |
+- Memakai runtime Node.js. Karena `cacheComponents` aktif, Route Handler **tidak** menulis
+  `export const runtime = "nodejs"` (Next 16 menolaknya); Node.js sudah menjadi bawaan.
 - Memakai transaksi Firestore untuk setiap perubahan yang menyentuh lebih dari satu dokumen.
 - Membuat dokumen `users/{uid}` secara malas (lazy) kalau belum ada, saat request pertama.
 
@@ -256,6 +269,20 @@ Klien                                   Server
 
 Run yang dimulai ulang menimpa `activeRun` sebelumnya. Level terbuka: level 1 selalu terbuka, dan level N terbuka kalau
 `levels[N-1]` ada.
+
+Bentuk request dan respons (kode: `src/app/api/runs/route.ts` dan `src/app/api/runs/[runId]/complete/route.ts`):
+
+| Endpoint | Body | Respons 200 | Error |
+|---|---|---|---|
+| `POST /api/runs` | `{ "levelId": 1..20 }` | `{ "runId": "<uuid>" }` | `UNAUTHENTICATED`, `INVALID_REQUEST`, `TRIAL_LIMIT`, `LEVEL_LOCKED`, `INTERNAL` |
+| `POST /api/runs/{runId}/complete` | tidak ada | `{ "streak": { current, best, lastActiveDate, since }, "totalReadings": number, "nextLevelUnlocked": boolean }` | `UNAUTHENTICATED`, `INVALID_REQUEST`, `RUN_NOT_FOUND`, `TOO_FAST`, `INTERNAL` |
+
+- `levels[id]` = `{ firstCompletedAt, lastCompletedAt, timesCompleted }`. `totalReadings` di respons adalah total baru.
+- `nextLevelUnlocked` = level berikutnya ada dan `canStartLevel(berikutnya, levelSelesai, isGuest) === "ok"`. Jadi tamu
+  yang menyelesaikan Lv 3 menerima `false`.
+- Run kedaluwarsa (> 3 jam) dihapus dari `activeRun` dan tidak dihitung. `TOO_FAST` membiarkan `activeRun` tetap ada.
+- Kedua handler mengekspor fungsi inti `startRun(req, now)` dan `completeRun(req, runId, now)`; `POST` memanggilnya
+  dengan `new Date()`, sehingga tes emulator bisa menyuntikkan waktu.
 
 ### 6.3 Tamu mendaftar (upgrade) dan penggabungan
 
