@@ -46,6 +46,7 @@
   --success: #2F7D5B;
   --danger: #B42318;
   --focus-ring: #33313F;
+  --scrim: rgb(51 49 63 / 0.45);
 
   --radius-card: 20px;
   --radius-control: 999px;
@@ -70,6 +71,7 @@
   --success: #7BD3A8;
   --danger: #FF8A80;
   --focus-ring: #F6D98B;
+  --scrim: rgb(5 8 20 / 0.6);
 
   --radius-card: 16px;
   --radius-control: 12px;
@@ -101,6 +103,7 @@
   --success: #1F883A;
   --danger: #C62828;
   --focus-ring: #1D1D1D;
+  --scrim: rgb(29 29 29 / 0.45);
 }
 
 [data-theme="arcade"][data-variant="night"] {
@@ -120,6 +123,7 @@
   --success: #7BE38F;
   --danger: #FF8A80;
   --focus-ring: #FFE14D;
+  --scrim: rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
@@ -138,11 +142,29 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-focus-ring: var(--focus-ring);
+  --color-scrim: var(--scrim);
 
   /* next/font variables are set on <html> in layout.tsx. */
   --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
   --font-arabic: var(--font-scheherazade-new), serif;
   --font-pixel: var(--font-silkscreen), var(--font-plus-jakarta-sans), monospace;
+}
+
+/*
+ * Dialog backdrop (--scrim, always dark). Written out per theme because some engines do not inherit custom
+ * properties into ::backdrop, so `background: var(--scrim)` there could resolve to nothing.
+ */
+dialog::backdrop {
+  background: rgb(51 49 63 / 0.45);
+}
+[data-theme="malam"] dialog::backdrop {
+  background: rgb(5 8 20 / 0.6);
+}
+[data-theme="arcade"][data-variant="day"] dialog::backdrop {
+  background: rgb(29 29 29 / 0.45);
+}
+[data-theme="arcade"][data-variant="night"] dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
 }
 
 /*

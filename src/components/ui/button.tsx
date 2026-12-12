@@ -1,5 +1,5 @@
 import { LoaderCircle } from "lucide-react";
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost";
 
@@ -25,7 +25,7 @@ export function buttonClasses(variant: ButtonVariant, extra = ""): string {
   return `${BASE} ${VARIANTS[variant]} ${press} ${extra}`.trim();
 }
 
-type ButtonProps = { variant: ButtonVariant; loading?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>;
+type ButtonProps = { variant: ButtonVariant; loading?: boolean; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>;
 
 export function Button({ variant, loading = false, disabled, className = "", children, type = "button", ...rest }: ButtonProps) {
   const press = variant === "ghost" ? "" : ARCADE_PRESS;

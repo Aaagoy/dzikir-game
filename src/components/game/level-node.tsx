@@ -1,8 +1,7 @@
 import { BookOpen, Check, Lock } from "lucide-react";
 import Link from "next/link";
 import type { Level } from "@/content/types";
-
-export type LevelNodeState = "locked" | "trial-locked" | "open" | "completed" | "current";
+import type { LevelNodeState } from "@/lib/game/level-nodes";
 
 const STATUS: Record<LevelNodeState, string> = {
   locked: "Terkunci",

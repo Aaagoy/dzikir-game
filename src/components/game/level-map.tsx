@@ -1,9 +1,9 @@
 import { LEVELS } from "@/content/levels";
 import type { Level } from "@/content/types";
 import { Card } from "@/components/ui/card";
+import { levelNodeStates } from "@/lib/game/level-nodes";
 import type { PlayerView } from "@/lib/game/player";
-import { isUnlocked, TRIAL_MAX_LEVEL } from "@/lib/game/unlock";
-import { LevelNode, type LevelNodeState } from "./level-node";
+import { LevelNode } from "./level-node";
 
 const CHAPTERS: Record<Level["chapter"], string> = {
   1: "Setelah salat",
@@ -11,27 +11,6 @@ const CHAPTERS: Record<Level["chapter"], string> = {
   3: "Harian",
   4: "Seratus kali sehari",
 };
-
-/**
- * State of every level for this player. "current" is the lowest level the player may start and has not completed;
- * trial-locked (a guest past the trial) wins over locked. The server checks all of this again on start.
- */
-export function levelNodeStates(player: PlayerView, levels: readonly Level[] = LEVELS): Map<number, LevelNodeState> {
-  const states = new Map<number, LevelNodeState>();
-  let currentTaken = false;
-  for (const level of [...levels].sort((a, b) => a.id - b.id)) {
-    let state: LevelNodeState;
-    if (player.completedIds.includes(level.id)) state = "completed";
-    else if (player.isGuest && level.id > TRIAL_MAX_LEVEL) state = "trial-locked";
-    else if (!isUnlocked(level.id, player.completedIds)) state = "locked";
-    else if (!currentTaken) {
-      state = "current";
-      currentTaken = true;
-    } else state = "open";
-    states.set(level.id, state);
-  }
-  return states;
-}
 
 type LevelMapProps = { player: PlayerView; onOpenFunfact(levelId: number): void };
 

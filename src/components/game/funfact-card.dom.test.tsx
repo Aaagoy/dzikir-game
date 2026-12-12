@@ -29,7 +29,7 @@ describe("FunfactCard", () => {
 
   it("shows no note for a level whose count comes from the hadith", () => {
     render(<FunfactCard level={level(1)} />);
-    expect(screen.queryByText(/hanya target di game ini/)).toBeNull();
+    expect(screen.queryByText(level(13).funfact.note!)).toBeNull();
   });
 
   it("calls onRetry when Ulangi is clicked", async () => {

@@ -3,38 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_STREAK } from "@/lib/game/streak";
 import type { PlayerView } from "@/lib/game/player";
-import { LevelMap, levelNodeStates } from "./level-map";
+import { LevelMap } from "./level-map";
 
 const player = (completedIds: number[], isGuest = true): PlayerView => ({
   completedIds,
   streak: EMPTY_STREAK,
   totalReadings: 0,
   isGuest,
-});
-
-describe("levelNodeStates", () => {
-  it("a brand-new guest: Lv 1 current, Lv 2-3 locked, Lv 4+ trial-locked", () => {
-    const s = levelNodeStates(player([]));
-    expect(s.get(1)).toBe("current");
-    expect(s.get(2)).toBe("locked");
-    expect(s.get(3)).toBe("locked");
-    expect(s.get(4)).toBe("trial-locked");
-    expect(s.get(20)).toBe("trial-locked");
-  });
-
-  it("current is the lowest unlocked level not yet completed", () => {
-    const s = levelNodeStates(player([1, 2], false));
-    expect(s.get(1)).toBe("completed");
-    expect(s.get(2)).toBe("completed");
-    expect(s.get(3)).toBe("current");
-    expect(s.get(4)).toBe("locked");
-  });
-
-  it("a guest who finished the trial has no current level", () => {
-    const s = levelNodeStates(player([1, 2, 3]));
-    expect([...s.values()]).not.toContain("current");
-    expect(s.get(4)).toBe("trial-locked");
-  });
 });
 
 describe("LevelMap", () => {

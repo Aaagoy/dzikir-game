@@ -29,9 +29,11 @@ export function Counter({ done, total, finished }: CounterProps) {
           {/* Digits on the sky: accent is only AA-large there, and Arcade day needs ink (DESIGN-SYSTEM §3). */}
           <motion.span
             key={done}
-            initial={reduceMotion ? false : { y: 6 }}
+            // `initial` stays the same on server and client (useReducedMotion is null on the server); reduced
+            // motion only makes the transition instant.
+            initial={{ y: 6 }}
             animate={{ y: 0 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className="inline-block text-[40px] leading-none text-accent theme-arcade-day:text-ink theme-arcade:font-pixel"
           >
             {done}

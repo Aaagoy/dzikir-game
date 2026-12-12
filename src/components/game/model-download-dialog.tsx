@@ -8,31 +8,52 @@ type ModelDownloadDialogProps = { open: boolean; sizeMb: number; onConfirm(): vo
 
 /**
  * Asks before downloading the speech model. A native modal <dialog> (showModal) makes the rest of the page inert,
- * so keyboard focus stays inside. Escape counts as "Batal"; the caller owns `open`.
+ * so keyboard focus stays inside. The caller owns `open`: Escape, "Batal" and any close the browser forces all end in
+ * one onCancel call. The backdrop colour is the theme's --scrim, set on dialog::backdrop in globals.css.
  */
 export function ModelDownloadDialog({ open, sizeMb, onConfirm, onCancel }: ModelDownloadDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  // What the caller last asked for; cleared on cancel so a cancel followed by a close event reports only once.
+  const wantOpen = useRef(open);
+  const onCancelRef = useRef(onCancel);
   const id = useId();
 
   useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
+
+  useEffect(() => {
+    wantOpen.current = open;
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal?.();
+    if (open && !dialog.open) {
+      dialog.showModal?.();
+      // autoFocus only applies to server-rendered markup; on a client mount showModal() would focus "Batal".
+      confirmRef.current?.focus();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  function cancel() {
+    if (!wantOpen.current) return;
+    wantOpen.current = false;
+    onCancelRef.current();
+  }
+
   function onDialogCancel(e: SyntheticEvent<HTMLDialogElement>) {
-    e.preventDefault(); // keep it open until the caller sets open=false
-    onCancel();
+    e.preventDefault(); // Escape: keep it open until the caller sets open=false
+    cancel();
   }
 
   return (
     <dialog
       ref={ref}
       onCancel={onDialogCancel}
+      onClose={cancel}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-body`}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-card border-(length:--border-width) border-surface-border bg-surface p-0 text-ink shadow-card backdrop:bg-ink/40"
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-card border-(length:--border-width) border-surface-border bg-surface p-0 text-ink shadow-card"
     >
       <div className="flex flex-col gap-4 p-6">
         <h2 id={`${id}-title`} className="flex items-center gap-2 text-lg font-bold theme-arcade:font-pixel theme-arcade:text-base">
@@ -51,10 +72,10 @@ export function ModelDownloadDialog({ open, sizeMb, onConfirm, onCancel }: Model
           </p>
         </div>
         <div className="flex flex-wrap-reverse justify-end gap-3 pt-1">
-          <Button variant="ghost" onClick={onCancel}>
+          <Button variant="ghost" onClick={cancel}>
             Batal
           </Button>
-          <Button variant="primary" onClick={onConfirm} autoFocus>
+          <Button ref={confirmRef} variant="primary" onClick={onConfirm}>
             Unduh {sizeMb} MB
           </Button>
         </div>

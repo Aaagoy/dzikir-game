@@ -18,9 +18,10 @@ export function FunfactCard({ level, onNext, onRetry, trialEnded = false }: Funf
   const showNext = onNext !== undefined && !trialEnded;
   return (
     <motion.div
-      initial={reduceMotion ? false : { y: 32 }}
+      // Same `initial` on server and client (no hydration mismatch); reduced motion only makes it instant.
+      initial={{ y: 32 }}
       animate={{ y: 0 }}
-      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
     >
       <Card highlighted className="flex flex-col gap-4">
         <h2 className="text-xl font-bold text-balance theme-arcade:font-pixel theme-arcade:text-lg">

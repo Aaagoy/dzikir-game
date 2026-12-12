@@ -47,6 +47,10 @@ Ditulis sebagai CSS variables di `src/app/globals.css`, dan dipetakan ke Tailwin
 | `--success` | `#2F7D5B` | `#7BD3A8` | `#1F883A` | `#7BE38F` |
 | `--danger` | `#B42318` | `#FF8A80` | `#C62828` | `#FF8A80` |
 | `--focus-ring` | `#33313F` | `#F6D98B` | `#1D1D1D` | `#FFE14D` |
+| `--scrim` | `rgb(51 49 63 / .45)` | `rgb(5 8 20 / .6)` | `rgb(29 29 29 / .45)` | `rgb(0 0 0 / .6)` |
+
+`--scrim` adalah latar gelap di belakang dialog (`::backdrop`). Nilainya selalu gelap di semua tema, dan di `globals.css`
+ditulis langsung per tema pada `dialog::backdrop` karena sebagian browser tidak mewariskan CSS variable ke `::backdrop`.
 
 Hasil cek kontras (rasio WCAG):
 - **Fajar:** ink di atas langit 8,4–10,4; ink-muted di atas langit 5,2; accent di atas surface 5,1+; putih di atas accent 6,5.
