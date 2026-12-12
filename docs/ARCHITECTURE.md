@@ -345,8 +345,8 @@ Protokol pesan worker:
 
 | Arah | Pesan |
 |---|---|
-| main → worker | `init {modelUrl, ortBase}`, `start {level, stepIndex}`, `audio {pcm: Float32Array}`, `pause`, `stop` |
-| worker → main | `progress {loaded, total}`, `ready`, `hit {stepId, index}`, `segment {stepId, segmentIndex}`, `level {rms}` (untuk indikator mic), `error {code}` |
+| main → worker | `init {modelUrl, ortBase}`, `start {levelId, stepIndex, alreadyDone}`, `audio {pcm: Float32Array, sampleRate}`, `pause`, `stop` |
+| worker → main | `progress {loaded, total}`, `ready`, `hit {stepId, count}`, `segment {stepId, segmentIndex}`, `step-done {stepId}`, `level {rms}` (untuk indikator mic), `error {code}` |
 
 Saat `stop`, keluar halaman, atau tab disembunyikan: track mic dihentikan, AudioContext ditutup, dan buffer di worker dikosongkan.
 

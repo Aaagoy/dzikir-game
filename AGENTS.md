@@ -52,7 +52,10 @@ Sebelum menyatakan pekerjaan selesai, `lint`, `test`, `test:emu`, dan `build` ha
 5. **Tidak ada fitur komersial** (iklan, berbayar). Lisensi model Tilawa NPL-1.2 non-komersial.
 6. **Jangan commit rahasia atau file besar:** `.env*`, service account, `public/models/`, `public/ort/`, `eval-audio/`.
    Jangan mengunduh audio dari YouTube atau situs lain. Rekaman uji disiapkan pemilik.
-7. **Git:** jangan `git init`, commit, push, atau membuat branch tanpa diminta pemilik. Repo dibuat pemilik sendiri.
+7. **Git:** repo sudah ada (`origin` = GitHub `Aaagoy/dzikir-game`, branch utama `main`). Jangan `git init`.
+   Commit boleh dilakukan sendiri setiap selesai satu task, dengan **pesan berbahasa Indonesia** dan **tanpa baris
+   `Co-Authored-By` atau atribusi AI apa pun**. Kerjakan di branch fitur, bukan langsung di `main`. Push dan merge
+   hanya kalau pemilik meminta.
 8. **Warna lewat token tema.** Komponen tidak memakai hex langsung (lihat DESIGN-SYSTEM §3).
 9. **Logika bisnis = fungsi murni + TDD** di `src/lib/game/` dan `src/lib/time/`. Waktu selalu disuntikkan sebagai parameter.
 
