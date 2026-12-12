@@ -34,7 +34,7 @@ export function getFirebase(): FirebaseClient {
 
   if (fresh && useEmulators) {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-    connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    connectFirestoreEmulator(db, "127.0.0.1", 8085);
   }
 
   cached = { app, auth, db };

@@ -127,12 +127,11 @@ NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
 File di repo:
 - `firestore.rules`: lihat ARCHITECTURE §5.4.
 - `firestore.indexes.json`: index leaderboard (ARCHITECTURE §5.3).
-- `firebase.json`: konfigurasi emulator (auth: 9099, firestore: 8080, UI: 4000) dan path rules/index.
+- `firebase.json`: konfigurasi emulator (auth: 9099, firestore: 8085, UI: 4000) dan path rules/index.
 
 Prasyarat emulator: **Java 21** harus ada di `PATH` (`java -version` menampilkan 21; di Windows set `JAVA_HOME` ke
 folder Microsoft OpenJDK 21 kalau `PATH` masih menunjuk Java lama). Emulator memakai project id `demo-jariyah`
-(awalan `demo-` berarti tanpa kredensial asli). Port: auth 9099, firestore 8080, UI 4000. Kalau port 8080 dipakai
-program lain (misalnya Tomcat XAMPP), hentikan program itu dulu. Emulator mengunduh jar-nya sekali ke
+(awalan `demo-` berarti tanpa kredensial asli). Port: auth 9099, firestore 8085, UI 4000 (8085 dipilih karena 8080 sering sudah dipakai, misalnya oleh XAMPP). Emulator mengunduh jar-nya sekali ke
 `~/.cache/firebase/emulators`.
 
 Pengembangan lokal:

@@ -1,6 +1,7 @@
 const AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key";
-const FIRESTORE_CLEAR =
-  "http://127.0.0.1:8080/emulator/v1/projects/demo-jariyah/databases/(default)/documents";
+/** Set by `firebase emulators:exec`; falls back to the port in firebase.json. */
+export const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8085";
+const FIRESTORE_CLEAR = `http://${FIRESTORE_HOST}/emulator/v1/projects/demo-jariyah/databases/(default)/documents`;
 
 type SignUpResult = { uid: string; idToken: string };
 

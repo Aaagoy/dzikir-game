@@ -7,6 +7,8 @@ import {
 } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
 
+import { FIRESTORE_HOST } from "./emu-helpers";
+
 let env: RulesTestEnvironment;
 
 beforeAll(async () => {
@@ -14,8 +16,8 @@ beforeAll(async () => {
     projectId: "demo-jariyah",
     firestore: {
       rules: readFileSync("firestore.rules", "utf8"),
-      host: "127.0.0.1",
-      port: 8080,
+      host: FIRESTORE_HOST.split(":")[0],
+      port: Number(FIRESTORE_HOST.split(":")[1]),
     },
   });
 });

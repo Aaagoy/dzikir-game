@@ -33,7 +33,7 @@ main digerakkan reducer murni (`play-machine`) yang menerima kejadian `engine-cl
   `INTERNAL` (500). `INVALID_REQUEST` dan `INTERNAL` baru: tambahkan ke ARCHITECTURE §6.
 - Route Handler: `export const runtime = "nodejs"`, input divalidasi `zod`, `src/lib/firebase/admin.ts` diawali
   `import "server-only"`.
-- Emulator: project id **`demo-jariyah`** (awalan `demo-` = tanpa kredensial asli), auth 9099, firestore 8080, UI 4000.
+- Emulator: project id **`demo-jariyah`** (awalan `demo-` = tanpa kredensial asli), auth 9099, firestore 8085, UI 4000.
 - **Warna hanya lewat token tema** (DESIGN-SYSTEM §3). Komponen tidak memakai hex dan tidak memakai palet Tailwind
   (`zinc-*`, `emerald-*`, dst.). Nilai token disalin persis dari DESIGN-SYSTEM §3 dan §5.
 - Font: Plus Jakarta Sans (UI), Scheherazade New (lafal Arab, `lang="ar" dir="rtl"`, tinggi baris 1,6),
@@ -140,11 +140,11 @@ src/app/page.tsx, main/page.tsx, main/[levelId]/page.tsx (+ play-screen.tsx), da
     - Selain itu: kredensial dari `FIREBASE_ADMIN_PROJECT_ID` / `_CLIENT_EMAIL` / `_PRIVATE_KEY`, dengan `\n` diubah jadi baris baru.
     - Pakai `getApps()` supaya tidak inisialisasi dua kali.
   - `getFirebase(): { app; auth; db }` dari `src/lib/firebase/client.ts`, lazy, hanya di browser.
-    - Kalau `NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true"`: `connectAuthEmulator("http://127.0.0.1:9099")` dan `connectFirestoreEmulator("127.0.0.1", 8080)`.
+    - Kalau `NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true"`: `connectAuthEmulator("http://127.0.0.1:9099")` dan `connectFirestoreEmulator("127.0.0.1", 8085)`.
     - Kalau env konfigurasi kosong di mode emulator, default `projectId "demo-jariyah"`, `apiKey "demo-key"`, `authDomain "demo-jariyah.firebaseapp.com"`.
   - `tests/emu-helpers.ts`:
     - `signUpGuest(): Promise<{ uid; idToken }>` dan `signUpEmail(email: string): Promise<{ uid; idToken }>`, lewat REST emulator `POST http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`.
-    - `clearFirestore()`: `DELETE http://127.0.0.1:8080/emulator/v1/projects/demo-jariyah/databases/(default)/documents`.
+    - `clearFirestore()`: `DELETE http://127.0.0.1:8085/emulator/v1/projects/demo-jariyah/databases/(default)/documents`.
 - npm scripts:
   - `"emulators": "firebase emulators:start --project demo-jariyah"`.
   - `"test:emu": "firebase emulators:exec --project demo-jariyah --only auth,firestore \"vitest run --project emu\""`.
