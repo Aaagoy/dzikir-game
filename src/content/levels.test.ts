@@ -1,4 +1,13 @@
+import { existsSync, readFileSync } from "node:fs";
+import * as ortNode from "onnxruntime-node";
+import { createScorer, isValidPhonemes } from "@/lib/speech/scorer";
 import { getLevel, LEVELS, levelTotalReadings } from "./levels";
+
+const MODEL_PATH = "public/models/zipformer_a0w_ep1_a05.int8.onnx";
+const hasModel = existsSync(MODEL_PATH);
+
+const allPhonemes = () =>
+  LEVELS.flatMap((l) => l.steps).flatMap((st) => (st.segments ? st.segments.map((g) => g.phonemes) : [st.phonemes!]));
 
 test("ada 20 level dengan id 1..20 berurutan", () => {
   expect(LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
@@ -35,3 +44,17 @@ test("jumlah segmen ayat Qur'an", () => {
   expect(levelTotalReadings(getLevel(7)!)).toBe(15);
   expect(getLevel(7)!.steps.map((s) => s.segments!.length)).toEqual([4, 5, 6]);
 });
+
+test("semua fonem terisi dan memakai aksara fonem Tilawa", () => {
+  for (const p of allPhonemes()) expect(isValidPhonemes(p)).toBe(true);
+});
+test.skipIf(!hasModel)(
+  "semua fonem valid di kosakata model",
+  async () => {
+    const s = await createScorer(ortNode, readFileSync(MODEL_PATH));
+    for (const st of LEVELS.flatMap((l) => l.steps))
+      for (const p of st.segments ? st.segments.map((g) => g.phonemes) : [st.phonemes!])
+        expect(s.isValidPhonemes(p) && p.length > 0).toBe(true);
+  },
+  60_000,
+);

@@ -26,3 +26,80 @@ tanpa header CORS, `fetch` mode `cors` pasti gagal, jadi preflight tidak perlu d
 
 Sementara itu, untuk pengembangan lokal model disajikan dari `/models/...` (Next dev server) dengan
 `Cache-Control: public, max-age=31536000, immutable`, `Content-Length: 69246033`, status 200.
+
+## API Tilawa
+
+Diperiksa 12 Desember 2026 (Task 3, rencana 1).
+
+- `@tilawa/core` 2.4.0 (yang terpasang sebelumnya) **tidak bisa membaca model a0w**. Versi 1.0 ke atas mengganti engine,
+  model (`tilawa-v3-*`, 37 token), dan inventori fonem. Kosakata 251 token model a0w, `forcedLogLik`, dan `freeLogLik`
+  sudah dihapus (CHANGELOG 1.0.0-rc.0: "The 0.x models (`zipformer-a0w-ep1-a0.5` ...) are not used").
+- Karena itu dependensi dikunci ke **`@tilawa/core` 0.4.0** (rilis yang menjadikan a0w model bawaan; MIT; diambil dari
+  cache npm lokal). I/O model cocok persis dengan `DEFAULT_ZIPFORMER_IO`: input `x` [1, 61, 80] + 98 state cache,
+  output `log_probs` [1, 12, 251], hop 48 frame fbank, satu frame keluaran = 40 ms, blank = id 250.
+- Jalur yang dipakai (tanpa sesi tingkat tinggi `createZipformerSession`): `KaldiFbank` (fbank 80 dim, 25/10 ms)
+  → `ZipformerRunner.create(ort, model, io)` (ort disuntikkan; EP otomatis `cpu` di Node dan `wasm` di web,
+  `numThreads = 1` kalau belum diatur) → `FramePosteriors` → `forcedLogLik` (Viterbi CTC jalur yang memancarkan tepat
+  token target) dan `freeLogLik` (jumlah log-prob terbaik per frame).
+- Skor = `(forcedLogLik − freeLogLik) / jumlahToken`, ≤ 0, mendekati 0 kalau fonem target sama cocoknya dengan
+  tebakan bebas model. Teks fonem → id token: `encodePhonemes` (pencocokan terpanjang; 42 karakter tunggal adalah token
+  0–41, jadi string apa pun di atas alfabet itu bisa ditokenisasi).
+- Setiap `encode` me-reset state runner, menambah 0,8 detik nol di ekor supaya semua frame audio asli keluar dari
+  encoder streaming (sesi Tilawa memakai 2 detik), dan berjalan satu per satu (runner punya state).
+- 0.4.0 **tidak punya teks → fonem** untuk teks bebas. Korpus fonem Qur'an-nya (`zipformer_quran.json`) tidak ikut
+  paket. Lihat "Fonem level" untuk cara fonem dibuat.
+- Kode: `src/lib/speech/scorer.ts` (`createScorer`, `scoreEncoded`, `isValidPhonemes`, `phonemeIds`).
+
+### Telemetri dan jaringan
+
+- 2.4.0 punya `dist/telemetry.js`: `createTilawa()` mengirim hitungan pemakaian anonim (sesi mulai/selesai, durasi,
+  hostname aplikasi, versi, galat, install id acak) lewat `POST https://tilawa.dev/api/v1/telemetry`. Mati kalau
+  `telemetry: false`, `TILAWA_TELEMETRY=0`, atau di Vitest/CI. Selain itu, `createTilawa` versi web secara bawaan
+  mengunduh model, referensi, dan file WASM dari `https://tilawa.dev/`.
+- 0.4.0 **tidak punya kode telemetri sama sekali**. Pencarian `fetch(`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, dan
+  URL `http(s)://` di `dist/**/*.js` tidak menemukan apa pun. Model dibaca dari byte yang kita berikan.
+- Scorer hanya memakai `KaldiFbank`, `ZipformerRunner`, `FramePosteriors`, `forcedLogLik`, `freeLogLik`, dan
+  `encodePhonemes`. Tidak ada panggilan jaringan, dan audio, log-prob, serta skor tetap di perangkat.
+
+## Fonem level
+
+- Aksara fonem model a0w sama dengan inventori `muaalem-v3_2-phonemes` (skrip fonetik `quran-transcript`, riwayat
+  Hafs): harakat ditulis, sukun tidak; syaddah = huruf digandakan; mad thabi'i `اا`/`ۥۥ`/`ۦۦ`, mad wajib/jaiz 4
+  (`اااا`), ghunnah nun/mim bertasydid `ننننَ`/`ممممَ`, ikhfa `ںںں`, iqlab `۾۾۾`, qalqalah `ڇ`, ta marbuthah saat waqaf `ه`.
+- Ayat Qur'an (Lv 5 Ayat Kursi, Lv 7 al-Ikhlas, al-Falaq, an-Nas) diambil dari `assets/ref-v2.json` milik
+  `@tilawa/core` 2.4.0 (quran-transcript 0.6.4, MIT). Segmen al-Mu'awwidzat = satu ayat penuh (`p`). Segmen Ayat Kursi
+  dipotong di tanda waqaf: kata pertama memakai bentuk ibtida, kata terakhir bentuk waqaf, sisanya bentuk washal.
+- Dzikir non-Qur'an dirangkai tangan dari bentuk kata yang sama di ref-v2 (mis. سُبْحَانَ اللهِ 23:91, الْحَمْدُ لِلَّهِ
+  1:2, لَا إِلَهَ إِلَّا اللَّهُ 37:35, لَهُ الْمُلْكُ ... قَدِيرٌ 64:1/5:120, أَسْتَغْفِرُ 12:98, اللَّهُمَّ 5:114,
+  مِنَ النَّارِ 2:167, ذِي الْجَلَالِ وَالْإِكْرَامِ 55:78, خَلَقْتَنِي 7:12, بِذَنْبِهِ 29:40, فَاغْفِرْ لِي 28:16,
+  يَغْفِرُ الذُّنُوبَ 3:135). Washal di dalam frasa, waqaf di akhir dan di tanda koma (mengikuti teks Latin).
+- Harakat ha' dhamir mengikuti teks Arab di `levels.ts` (mis. وَحْدَهُ, فَإِنَّهُ tanpa shilah), karena teksnya tidak
+  memberi tanda shilah.
+- Lv 12 segmen 5 dan 6 (أَبُوءُ / وَأَبُوْءُ) diberi fonem yang sama (`ءَبُۥۥۥۥءُ`, mad wajib): sukun di atas wau pada
+  segmen 6 hanya cara lain menandai mad, bukan bacaan berbeda.
+- Teks Arab, Latin, dan arti tidak diubah (dicek dengan membandingkan `LEVELS` sebelum dan sesudah, tanpa `phonemes`).
+- Tes: `src/content/levels.test.ts` memastikan semua fonem terisi, memakai alfabet model, dan lolos `isValidPhonemes`
+  scorer asli.
+
+## Ambang awal
+
+`eval-audio/` belum berisi rekaman pemilik, jadi ambang awal memakai cadangan dari rencana dan **harus disetel di
+Task 5**. Pengukuran dengan `onnxruntime-node` di laptop pengembang, model a0w int8, semua 54 frasa/segmen level:
+
+| Masukan | Skor tertinggi di antara semua frasa | Lv 1 |
+|---|---|---|
+| Hening digital 0,5 s / 2 s / 8 s | −13,29 / −13,19 / −12,23 | −13,99 / −13,77 / −12,90 |
+| Derau putih 2 s, amplitudo 0,05 / 0,1 / 0,3 / 0,5 (3 seed) | −10,57 / −9,90 / −8,24 / −5,77 | amp 0,1: −11,47; amp 0,3: −9,32 sampai −10,55; amp 0,5: −8,26 |
+| Derau putih 4 s, amplitudo 0,05 / 0,1 / 0,3 / 0,5 (3 seed) | −9,36 / −8,35 / −6,00 / **−5,19** | |
+| Derau putih 8 s, amplitudo 0,05 / 0,1 / 0,3 / 0,5 (3 seed) | −8,12 / −6,63 / −5,55 / −6,14 | amp 0,1: −8,48; amp 0,3: −5,75 |
+
+- **`scoreThreshold = −4,0`.** Aturan cadangan "skor hening + 1,0" memberi −11,2 (atau −12,8 untuk Lv 1), tetapi derau
+  putih biasa sudah mencapai −5,2 sampai −10,6, jadi ambang itu akan menghitung derau sebagai bacaan. Karena itu
+  dipakai skor tertinggi hening **atau derau** (−5,19) + 1,0, dibulatkan ke atas menjadi −4,0.
+- **`energyThreshold = 0,005`.** RMS hening digital = 0, × 3 = 0, jadi dipakai batas minimum 0,005 (setara derau putih
+  amplitudo ±0,009). RMS hening mic sungguhan belum diukur.
+- Catatan untuk Task 4–5: skor derau naik kalau ucapan makin panjang (derau 8 s lebih tinggi dari 2 s pada amplitudo
+  0,1), karena jalur paksa punya lebih banyak frame untuk menaruh token. Skor ucapan panjang dan pendek mungkin perlu
+  ambang atau normalisasi berbeda.
+- Waktu `encode` di Node (CPU, int8): ±0,3–1 s untuk 0,5–2 s audio dan ±2–2,6 s untuk 8 s audio. Muat model ±6–7 s.
+  Kecepatan di browser (WASM 1 thread) belum diukur.

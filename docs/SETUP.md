@@ -45,7 +45,7 @@ tanpa menimpa `docs/`, `AGENTS.md`, dan `CLAUDE.md`.
 Dependensi:
 
 ```
-npm i firebase @tilawa/core onnxruntime-web motion zod wasm-feature-detect server-only
+npm i firebase @tilawa/core@0.4.0 onnxruntime-web motion zod wasm-feature-detect server-only
 npm i firebase-admin
 npm i -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/jest-dom @firebase/rules-unit-testing onnxruntime-node
 ```
@@ -115,7 +115,8 @@ NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
   `VERCEL` terdefinisi (build di Vercel), supaya model tidak ikut disajikan dari Vercel.
 - Lisensi model **NPL-1.2 (non-komersial)**: situs harus tetap gratis, tanpa iklan dan fitur berbayar. Tulis keterangan
   lisensinya di halaman Tentang.
-- Sumber: paket npm `@tilawa/core` (https://github.com/yazinsai/tilawa), dan model dari
+- Sumber: paket npm `@tilawa/core` **versi 0.4.0, dikunci persis** (https://github.com/yazinsai/tilawa; versi 1.x/2.x
+  memakai model lain dan tidak bisa membaca model a0w), dan model dari
   https://github.com/yazinsai/tilawa/releases/download/zipformer-a0w-ep1-a0.5/zipformer_a0w_ep1_a05.int8.onnx
 - **Produksi tidak menyajikan model dari Vercel** (batas bandwidth). Pilih sumber model sesuai ARCHITECTURE §7.3,
   lalu isi `NEXT_PUBLIC_MODEL_URL`. Kalau memilih Hugging Face: **[pemilik]** buat akun gratis di https://huggingface.co,

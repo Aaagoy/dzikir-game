@@ -46,7 +46,7 @@ Prinsip:
 | Auth | Firebase Authentication | Provider: Anonymous, Email/Password, Google |
 | Database | Cloud Firestore, paket Spark | Region `asia-southeast2` (Jakarta) |
 | Server | Next.js Route Handlers (runtime Node.js) + `firebase-admin` | Bukan Edge runtime, karena firebase-admin butuh Node |
-| Suara | `@tilawa/core` + `onnxruntime-web` (WASM, 1 thread) di Web Worker | Model `zipformer_a0w_ep1_a05.int8.onnx`, ±66 MB, NPL-1.2 |
+| Suara | `@tilawa/core` 0.4.0 + `onnxruntime-web` (WASM, 1 thread) di Web Worker | Model `zipformer_a0w_ep1_a05.int8.onnx`, ±66 MB, NPL-1.2 |
 | Animasi | `motion` (Framer Motion) + SVG | Hormati `prefers-reduced-motion` |
 | Hosting | Vercel Hobby | Cron harian untuk reset streak |
 
@@ -376,8 +376,11 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
 
 ### 7.3 Model dan file WASM
 
-- Pustaka: paket npm **`@tilawa/core`** (sumber: https://github.com/yazinsai/tilawa, folder `packages/core`; baca
-  README-nya untuk API streaming, `forcedLogLik`, dan `freeLogLik`).
+- Pustaka: paket npm **`@tilawa/core` versi 0.4.0, dikunci persis** (sumber: https://github.com/yazinsai/tilawa, folder
+  `packages/core`). Hanya 0.4.x yang memuat kosakata 251 token model a0w, `KaldiFbank`, `ZipformerRunner`,
+  `forcedLogLik`, dan `freeLogLik`. Versi 1.x/2.x memakai model dan inventori fonem lain (dan punya telemetri), jadi
+  jangan dinaikkan tanpa mengganti model. Pemakaiannya ada di `src/lib/speech/scorer.ts`; ringkasan API dan cara
+  membuat fonem ada di `docs/riset/evaluasi-pengenal-suara.md`.
 - Model: https://github.com/yazinsai/tilawa/releases/download/zipformer-a0w-ep1-a0.5/zipformer_a0w_ep1_a05.int8.onnx
   (±66 MB, NPL-1.2).
 - `scripts/download-model.mjs` mengunduh model itu ke `public/models/`. Script dijalankan di `predev` dan `prebuild`,

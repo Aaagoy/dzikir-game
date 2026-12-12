@@ -4,11 +4,14 @@
 // Qur'an text (Lv 5, Lv 7) is copied verbatim from Qur'an Kemenag (https://quran.kemenag.go.id, Mushaf Standar Indonesia).
 import type { Level, LevelStep, Segment } from "./types";
 
-// phonemes are filled later by the builder script (plan 1, task 3).
-const seg = (arabic: string, latin: string): Segment => ({ arabic, latin, phonemes: "" });
+// phonemes: Tilawa phoneme script (quran-transcript, Hafs) for the a0w model; see docs/riset/evaluasi-pengenal-suara.md.
+// Qur'an text comes from @tilawa/core ref-v2 (quran-transcript 0.6.4); other dzikir are assembled from the same
+// script's renderings of the same words in the Qur'an. Continuous (wasl) inside a phrase, waqf at the end and at commas.
+const seg = (arabic: string, latin: string, phonemes: string): Segment => ({ arabic, latin, phonemes });
 
 const TAHLIL_ARABIC =
   "لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ";
+const TAHLIL_PHONEMES = "لَااااءِلَااهَءِللَللَااهُوَحدَهُلَااشَرِۦۦكَلَهلَهُلمُلكُوَلَهُلحَمدڇوَهُوَعَلَااكُللِشَيءِںںںقَدِۦۦر";
 const TAHLIL_LATIN = "La ilaha illallah wahdahu la syarika lah, lahul mulku wa lahul hamd, wa huwa 'ala kulli syai'in qadir";
 const TAHLIL_MEANING =
   "Tiada Tuhan selain Allah semata, tiada sekutu bagi-Nya. Milik-Nya kerajaan dan milik-Nya segala puji, dan Dia Mahakuasa atas segala sesuatu."; // TODO cek ChatHPT
@@ -17,7 +20,7 @@ const ISTIGHFAR: Pick<LevelStep, "arabic" | "latin" | "meaning" | "phonemes" | "
   arabic: "أَسْتَغْفِرُ اللهَ",
   latin: "Astaghfirullah",
   meaning: "Aku mohon ampunan kepada Allah", // naskah
-  phonemes: "",
+  phonemes: "ءَستَغفِرُللَااه",
   minMsPerRep: 500,
 };
 
@@ -38,7 +41,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Subhanallah",
         meaning: "Maha Suci Allah", // naskah
         repeat: 33,
-        phonemes: "",
+        phonemes: "سُبڇحَاانَللَااه",
         minMsPerRep: 500,
       },
     ],
@@ -61,7 +64,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Alhamdulillah",
         meaning: "Segala puji bagi Allah", // naskah
         repeat: 33,
-        phonemes: "",
+        phonemes: "ءَلحَمدُلِللَااه",
         minMsPerRep: 500,
       },
     ],
@@ -84,7 +87,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Allahu akbar",
         meaning: "Allah Maha Besar", // naskah
         repeat: 33,
-        phonemes: "",
+        phonemes: "ءَللَااهُءَكبَر",
         minMsPerRep: 500,
       },
       {
@@ -93,7 +96,7 @@ export const LEVELS: readonly Level[] = [
         latin: TAHLIL_LATIN,
         meaning: TAHLIL_MEANING,
         repeat: 1,
-        phonemes: "",
+        phonemes: TAHLIL_PHONEMES,
         minMsPerRep: 1500,
       },
     ],
@@ -118,7 +121,7 @@ export const LEVELS: readonly Level[] = [
         meaning:
           "Ya Allah, Engkaulah As-Salam dan dari-Mu kesejahteraan. Maha Berkah Engkau, wahai Pemilik keagungan dan kemuliaan.", // TODO cek ChatHPT
         repeat: 1,
-        phonemes: "",
+        phonemes: "ءَللَااهُممممَءَںںںتَسسَلَاامُوَمِںںںكَسسَلَاامُتَبَاارَكتَيَااذَلجَلَاالِوَلءِكرَاام",
         minMsPerRep: 1500,
       },
     ],
@@ -142,16 +145,16 @@ export const LEVELS: readonly Level[] = [
         meaning: "Allah, tidak ada tuhan selain Dia, Yang Maha Hidup lagi terus-menerus mengurus (makhluk-Nya). Dia tidak dilanda oleh kantuk dan tidak (pula) oleh tidur. Milik-Nyalah apa yang ada di langit dan apa yang ada di bumi. Tidak ada yang dapat memberi syafaat di sisi-Nya tanpa izin-Nya. Dia mengetahui apa yang ada di hadapan mereka dan apa yang ada di belakang mereka. Mereka tidak mengetahui sesuatu apa pun dari ilmu-Nya, kecuali apa yang Dia kehendaki. Kursi-Nya (ilmu dan kekuasaan-Nya) meliputi langit dan bumi. Dia tidak merasa berat memelihara keduanya. Dialah yang Maha Tinggi lagi Maha Agung.",
         repeat: 1,
         segments: [
-          seg("اَللّٰهُ لَآ اِلٰهَ اِلَّا هُوَۚ", "Allāhu lā ilāha illā huw(a)"),
-          seg("اَلْحَيُّ الْقَيُّوْمُ ەۚ", "al-ḥayyul-qayyūm(u)"),
-          seg("لَا تَأْخُذُهٗ سِنَةٌ وَّلَا نَوْمٌۗ", "lā ta'khużuhū sinatuw wa lā naum(un)"),
-          seg("لَهٗ مَا فِى السَّمٰوٰتِ وَمَا فِى الْاَرْضِۗ", "lahū mā fis-samāwāti wa mā fil-arḍ(i)"),
-          seg("مَنْ ذَا الَّذِيْ يَشْفَعُ عِنْدَهٗٓ اِلَّا بِاِذْنِهٖۗ", "man żal-lażī yasyfa‘u ‘indahū illā bi'iżnih(ī)"),
-          seg("يَعْلَمُ مَا بَيْنَ اَيْدِيْهِمْ وَمَا خَلْفَهُمْۚ", "ya‘lamu mā baina aidīhim wa mā khalfahum"),
-          seg("وَلَا يُحِيْطُوْنَ بِشَيْءٍ مِّنْ عِلْمِهٖٓ اِلَّا بِمَا شَاۤءَۚ", "wa lā yuḥīṭūna bisyai'im min ‘ilmihī illā bimā syā'(a)"),
-          seg("وَسِعَ كُرْسِيُّهُ السَّمٰوٰتِ وَالْاَرْضَۚ", "wasi‘a kursiyyuhus-samāwāti wal-arḍ(a)"),
-          seg("وَلَا يَـُٔوْدُهٗ حِفْظُهُمَاۚ", "wa lā ya'ūduhū ḥifẓuhumā"),
-          seg("وَهُوَ الْعَلِيُّ الْعَظِيْمُ", "wa huwal-‘aliyyul-‘aẓīm(u)."),
+          seg("اَللّٰهُ لَآ اِلٰهَ اِلَّا هُوَۚ", "Allāhu lā ilāha illā huw(a)", "ءَللَااهُلَااااءِلَااهَءِللَااهُۥۥ"),
+          seg("اَلْحَيُّ الْقَيُّوْمُ ەۚ", "al-ḥayyul-qayyūm(u)", "ءَلحَييُلقَييُۥۥم"),
+          seg("لَا تَأْخُذُهٗ سِنَةٌ وَّلَا نَوْمٌۗ", "lā ta'khużuhū sinatuw wa lā naum(un)", "لَااتَءخُذُهُۥۥسِنَتُوووَلَاانَوم"),
+          seg("لَهٗ مَا فِى السَّمٰوٰتِ وَمَا فِى الْاَرْضِۗ", "lahū mā fis-samāwāti wa mā fil-arḍ(i)", "لَهُۥۥمَاافِسسَمَااوَااتِوَمَاافِلءَرض"),
+          seg("مَنْ ذَا الَّذِيْ يَشْفَعُ عِنْدَهٗٓ اِلَّا بِاِذْنِهٖۗ", "man żal-lażī yasyfa‘u ‘indahū illā bi'iżnih(ī)", "مَںںںذَللَذِۦۦيَشفَعُعِںںںدَهُۥۥۥۥءِللَاابِءِذنِه"),
+          seg("يَعْلَمُ مَا بَيْنَ اَيْدِيْهِمْ وَمَا خَلْفَهُمْۚ", "ya‘lamu mā baina aidīhim wa mā khalfahum", "يَعلَمُمَاابَينَءَيدِۦۦهِموَمَااخَلفَهُم"),
+          seg("وَلَا يُحِيْطُوْنَ بِشَيْءٍ مِّنْ عِلْمِهٖٓ اِلَّا بِمَا شَاۤءَۚ", "wa lā yuḥīṭūna bisyai'im min ‘ilmihī illā bimā syā'(a)", "وَلَاايُحِۦۦطُۥۥنَبِشَيءِممممِنعِلمِهِۦۦۦۦءِللَاابِمَااشَااااء"),
+          seg("وَسِعَ كُرْسِيُّهُ السَّمٰوٰتِ وَالْاَرْضَۚ", "wasi‘a kursiyyuhus-samāwāti wal-arḍ(a)", "وَسِعَكُرسِييُهُسسَمَااوَااتِوَلءَرض"),
+          seg("وَلَا يَـُٔوْدُهٗ حِفْظُهُمَاۚ", "wa lā ya'ūduhū ḥifẓuhumā", "وَلَاايَءُۥۥدُهُۥۥحِفظُهُمَاا"),
+          seg("وَهُوَ الْعَلِيُّ الْعَظِيْمُ", "wa huwal-‘aliyyul-‘aẓīm(u).", "وَهُوَلعَلِييُلعَظِۦۦم"),
         ],
         minMsPerRep: 1500,
       },
@@ -176,9 +179,9 @@ export const LEVELS: readonly Level[] = [
         meaning: "Ya Allah, bantulah aku untuk berdzikir kepada-Mu, bersyukur kepada-Mu, dan beribadah kepada-Mu dengan baik.", // TODO cek ChatHPT
         repeat: 1,
         segments: [
-          seg("اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ", "Allahumma a'inni 'ala dzikrika"),
-          seg("وَشُكْرِكَ", "wa syukrika"),
-          seg("وَحُسْنِ عِبَادَتِكَ", "wa husni 'ibadatik"),
+          seg("اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ", "Allahumma a'inni 'ala dzikrika", "ءَللَااهُممممَءَعِننننِۦۦعَلَااذِكرِك"),
+          seg("وَشُكْرِكَ", "wa syukrika", "وَشُكرِك"),
+          seg("وَحُسْنِ عِبَادَتِكَ", "wa husni 'ibadatik", "وَحُسنِعِبَاادَتِك"),
         ],
         minMsPerRep: 1500,
       },
@@ -203,10 +206,10 @@ export const LEVELS: readonly Level[] = [
         meaning: "Katakanlah (Nabi Muhammad), “Dialah Allah Yang Maha Esa. Allah tempat meminta segala sesuatu. Dia tidak beranak dan tidak pula diperanakkan serta tidak ada sesuatu pun yang setara dengan-Nya.”",
         repeat: 1,
         segments: [
-          seg("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "Qul huwallāhu aḥad(un)."),
-          seg("اَللّٰهُ الصَّمَدُۚ", "Allāhuṣ-ṣamad(u)."),
-          seg("لَمْ يَلِدْ وَلَمْ يُوْلَدْۙ", "Lam yalid wa lam yūlad."),
-          seg("وَلَمْ يَكُنْ لَّهٗ كُفُوًا اَحَدٌ ࣖ", "Wa lam yakul lahū kufuwan aḥad(un)."),
+          seg("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "Qul huwallāhu aḥad(un).", "قُلهُوَللَااهُءَحَدڇ"),
+          seg("اَللّٰهُ الصَّمَدُۚ", "Allāhuṣ-ṣamad(u).", "ءَللَااهُصصَمَدڇ"),
+          seg("لَمْ يَلِدْ وَلَمْ يُوْلَدْۙ", "Lam yalid wa lam yūlad.", "لَميَلِدڇوَلَميُۥۥلَدڇ"),
+          seg("وَلَمْ يَكُنْ لَّهٗ كُفُوًا اَحَدٌ ࣖ", "Wa lam yakul lahū kufuwan aḥad(un).", "وَلَميَكُللَهُۥۥكُفُوَنءَحَدڇ"),
         ],
         minMsPerRep: 1500,
       },
@@ -217,11 +220,11 @@ export const LEVELS: readonly Level[] = [
         meaning: "Katakanlah (Nabi Muhammad), “Aku berlindung kepada Tuhan yang (menjaga) fajar (subuh) dari kejahatan (makhluk yang) Dia ciptakan, dari kejahatan malam apabila telah gelap gulita, dari kejahatan perempuan-perempuan (penyihir) yang meniup pada buhul-buhul (talinya), dan dari kejahatan orang yang dengki apabila dia dengki.”",
         repeat: 1,
         segments: [
-          seg("قُلْ اَعُوْذُ بِرَبِّ الْفَلَقِۙ", "Qul a‘ūżu birabbil-falaq(i)."),
-          seg("مِنْ شَرِّ مَا خَلَقَۙ", "Min syarri mā khalaq(a)."),
-          seg("وَمِنْ شَرِّ غَاسِقٍ اِذَا وَقَبَۙ", "Wa min syarri gāsiqin iżā waqab(a)."),
-          seg("وَمِنْ شَرِّ النَّفّٰثٰتِ فِى الْعُقَدِۙ", "Wa min syarrin-naffāṡāti fil-‘uqad(i)."),
-          seg("وَمِنْ شَرِّ حَاسِدٍ اِذَا حَسَدَ ࣖ", "Wa min syarri ḥāsidin iżā ḥasad(a)."),
+          seg("قُلْ اَعُوْذُ بِرَبِّ الْفَلَقِۙ", "Qul a‘ūżu birabbil-falaq(i).", "قُلءَعُۥۥذُبِرَببِلفَلَقڇ"),
+          seg("مِنْ شَرِّ مَا خَلَقَۙ", "Min syarri mā khalaq(a).", "مِںںںشَررِمَااخَلَقڇ"),
+          seg("وَمِنْ شَرِّ غَاسِقٍ اِذَا وَقَبَۙ", "Wa min syarri gāsiqin iżā waqab(a).", "وَمِںںںشَررِغَااسِقِنءِذَااوَقَبڇ"),
+          seg("وَمِنْ شَرِّ النَّفّٰثٰتِ فِى الْعُقَدِۙ", "Wa min syarrin-naffāṡāti fil-‘uqad(i).", "وَمِںںںشَررِننننَففَااثَااتِفِلعُقَدڇ"),
+          seg("وَمِنْ شَرِّ حَاسِدٍ اِذَا حَسَدَ ࣖ", "Wa min syarri ḥāsidin iżā ḥasad(a).", "وَمِںںںشَررِحَااسِدِنءِذَااحَسَدڇ"),
         ],
         minMsPerRep: 1500,
       },
@@ -232,12 +235,12 @@ export const LEVELS: readonly Level[] = [
         meaning: "Katakanlah (Nabi Muhammad), “Aku berlindung kepada Tuhan manusia, raja manusia, sembahan manusia dari kejahatan (setan) pembisik yang bersembunyi yang membisikkan (kejahatan) ke dalam dada manusia, dari (golongan) jin dan manusia.”",
         repeat: 1,
         segments: [
-          seg("قُلْ اَعُوْذُ بِرَبِّ النَّاسِۙ", "Qul a‘ūżu birabbin-nās(i)."),
-          seg("مَلِكِ النَّاسِۙ", "Malikin-nās(i)."),
-          seg("اِلٰهِ النَّاسِۙ", "Ilāhin-nās(i)."),
-          seg("مِنْ شَرِّ الْوَسْوَاسِ ەۙ الْخَنَّاسِۖ", "Min syarril-waswāsil-khannās(i)."),
-          seg("الَّذِيْ يُوَسْوِسُ فِيْ صُدُوْرِ النَّاسِۙ", "Allażī yuwaswisu fī ṣudūrin-nās(i)."),
-          seg("مِنَ الْجِنَّةِ وَالنَّاسِ ࣖ", "Minal jinnati wan-nās(i)."),
+          seg("قُلْ اَعُوْذُ بِرَبِّ النَّاسِۙ", "Qul a‘ūżu birabbin-nās(i).", "قُلءَعُۥۥذُبِرَببِننننَااس"),
+          seg("مَلِكِ النَّاسِۙ", "Malikin-nās(i).", "مَلِكِننننَااس"),
+          seg("اِلٰهِ النَّاسِۙ", "Ilāhin-nās(i).", "ءِلَااهِننننَااس"),
+          seg("مِنْ شَرِّ الْوَسْوَاسِ ەۙ الْخَنَّاسِۖ", "Min syarril-waswāsil-khannās(i).", "مِںںںشَررِلوَسوَااسِلخَننننَااس"),
+          seg("الَّذِيْ يُوَسْوِسُ فِيْ صُدُوْرِ النَّاسِۙ", "Allażī yuwaswisu fī ṣudūrin-nās(i).", "ءَللَذِۦۦيُوَسوِسُفِۦۦصُدُۥۥرِننننَااس"),
+          seg("مِنَ الْجِنَّةِ وَالنَّاسِ ࣖ", "Minal jinnati wan-nās(i).", "مِنَلجِننننَتِوَننننَااس"),
         ],
         minMsPerRep: 1500,
       },
@@ -264,7 +267,7 @@ export const LEVELS: readonly Level[] = [
         meaning:
           "Tiada Tuhan selain Allah semata, tiada sekutu bagi-Nya. Milik-Nya kerajaan dan milik-Nya segala puji, di tangan-Nya kebaikan, Dia menghidupkan dan mematikan, dan Dia Mahakuasa atas segala sesuatu.", // TODO cek ChatHPT
         repeat: 10,
-        phonemes: "",
+        phonemes: "لَااااءِلَااهَءِللَللَااهُوَحدَهُلَااشَرِۦۦكَلَهلَهُلمُلكُوَلَهُلحَمدڇبِيَدِهِلخَيريُحيِۦۦوَيُمِۦۦتوَهُوَعَلَااكُللِشَيءِںںںقَدِۦۦر",
         minMsPerRep: 1500,
       },
     ],
@@ -287,7 +290,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Allahumma ajirni minan nar",
         meaning: "Ya Allah, lindungilah aku dari neraka.", // TODO cek ChatHPT
         repeat: 7,
-        phonemes: "",
+        phonemes: "ءَللَااهُممممَءَجِرنِۦۦمِنَننننَاار",
         minMsPerRep: 900,
       },
     ],
@@ -310,7 +313,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Allahumma inni as'alukal jannah, allahumma ajirni minan nar",
         meaning: "Ya Allah, aku memohon surga kepada-Mu. Ya Allah, lindungilah aku dari neraka.", // TODO cek ChatHPT
         repeat: 7,
-        phonemes: "",
+        phonemes: "ءَللَااهُممممَءِننننِۦۦۦۦءَسءَلُكَلجَننننَهءَللَااهُممممَءَجِرنِۦۦمِنَننننَاار",
         minMsPerRep: 1500,
       },
     ],
@@ -334,7 +337,7 @@ export const LEVELS: readonly Level[] = [
         meaning:
           "Dengan menyebut nama Allah yang tidaklah sesuatu yang ada di bumi dan di langit akan celaka dengan nama-Nya, dan Dia Maha Mendengar lagi Maha Mengetahui", // naskah, TJA 2025 Ed. 09
         repeat: 3,
-        phonemes: "",
+        phonemes: "بِسمِللَااهِللَذِۦۦلَاايَضُررُمَعَسمِهِشَيءُںںںفِلءَرضِوَلَاافِسسَمَااااءِوَهُوَسسَمِۦۦعُلعَلِۦۦم",
         minMsPerRep: 1500,
       },
     ],
@@ -361,14 +364,14 @@ export const LEVELS: readonly Level[] = [
           "Ya Allah, Engkau Tuhanku, tiada Tuhan selain Engkau. Engkau menciptakanku dan aku hamba-Mu. Aku berada di atas perjanjian dan janji-Mu semampuku. Aku berlindung kepada-Mu dari keburukan apa yang aku perbuat. Aku mengakui nikmat-Mu atasku dan aku mengakui dosaku. Maka ampunilah aku, karena tiada yang mengampuni dosa-dosa kecuali Engkau.", // TODO cek ChatHPT
         repeat: 1,
         segments: [
-          seg("اَللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ", "Allahumma anta rabbi la ilaha illa anta"),
-          seg("خَلَقْتَنِي وَأَنَا عَبْدُكَ", "khalaqtani wa ana 'abduka"),
-          seg("وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ", "wa ana 'ala 'ahdika wa wa'dika masta-tha'tu"),
-          seg("أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ", "a'udzu bika min syarri ma shana'tu"),
-          seg("أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ", "abu'u laka bi ni'matika 'alayya"),
-          seg("وَأَبُوْءُ لَكَ بِذَنْبِي", "wa abu'u laka bidzanbi"),
-          seg("فَاغْفِرْ لِي", "faghfir li"),
-          seg("فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ", "fa innahu la yaghfirudz dzunuba illa anta"),
+          seg("اَللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ", "Allahumma anta rabbi la ilaha illa anta", "ءَللَااهُممممَءَںںںتَرَببِۦۦلَااااءِلَااهَءِللَااااءَںںںت"),
+          seg("خَلَقْتَنِي وَأَنَا عَبْدُكَ", "khalaqtani wa ana 'abduka", "خَلَقڇتَنِۦۦوَءَنَعَبڇدُك"),
+          seg("وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ", "wa ana 'ala 'ahdika wa wa'dika masta-tha'tu", "وَءَنَعَلَااعَهدِكَوَوَعدِكَمَستَطَعت"),
+          seg("أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ", "a'udzu bika min syarri ma shana'tu", "ءَعُۥۥذُبِكَمِںںںشَررِمَااصَنَعت"),
+          seg("أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ", "abu'u laka bi ni'matika 'alayya", "ءَبُۥۥۥۥءُلَكَبِنِعمَتِكَعَلَيي"),
+          seg("وَأَبُوْءُ لَكَ بِذَنْبِي", "wa abu'u laka bidzanbi", "وَءَبُۥۥۥۥءُلَكَبِذَ۾۾۾بِۦۦ"),
+          seg("فَاغْفِرْ لِي", "faghfir li", "فَغفِرلِۦۦ"),
+          seg("فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ", "fa innahu la yaghfirudz dzunuba illa anta", "فَءِننننَهُلَاايَغفِرُذذُنُۥۥبَءِللَااااءَںںںت"),
         ],
         minMsPerRep: 1500,
       },
@@ -392,7 +395,7 @@ export const LEVELS: readonly Level[] = [
         latin: "La hawla wa la quwwata illa billah",
         meaning: "Tiada daya dan upaya selain dengan Allah", // naskah
         repeat: 33,
-        phonemes: "",
+        phonemes: "لَااحَولَوَلَااقُووَتَءِللَاابِللَااه",
         minMsPerRep: 900,
       },
     ],
@@ -416,7 +419,7 @@ export const LEVELS: readonly Level[] = [
         latin: "La ilaha illallah",
         meaning: "Tiada Tuhan selain Allah", // TODO cek ChatHPT
         repeat: 33,
-        phonemes: "",
+        phonemes: "لَااااءِلَااهَءِللَللَااه",
         minMsPerRep: 900,
       },
     ],
@@ -441,7 +444,7 @@ export const LEVELS: readonly Level[] = [
         meaning:
           "Maha Suci Allah dan segala puji hanya bagi Allah, dan tiada Tuhan yang pantas disembah kecuali Allah, dan Allah adalah Maha Besar", // naskah
         repeat: 33,
-        phonemes: "",
+        phonemes: "سُبڇحَاانَللَااهِوَلحَمدُلِللَااهِوَلَااااءِلَااهَءِللَللَااهُوَللَااهُءَكبَر",
         minMsPerRep: 1500,
       },
     ],
@@ -465,7 +468,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Subhanallahi 'adada ma khalaqa min syai'",
         meaning: "Mahasuci Allah sebanyak bilangan apa yang Dia ciptakan dari sesuatu", // usulan ChatHPT, bukan kutipan naskah; TODO cek ChatHPT
         repeat: 33,
-        phonemes: "",
+        phonemes: "سُبڇحَاانَللَااهِعَدَدَمَااخَلَقَمِںںںشَيء",
         minMsPerRep: 1500,
       },
     ],
@@ -489,7 +492,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Allahumma shalli 'ala Muhammad",
         meaning: "Ya Allah, limpahkanlah shalawat kepada Muhammad.", // TODO cek ChatHPT
         repeat: 10,
-        phonemes: "",
+        phonemes: "ءَللَااهُممممَصَللِعَلَاامُحَممممَدڇ",
         minMsPerRep: 900,
       },
     ],
@@ -526,7 +529,7 @@ export const LEVELS: readonly Level[] = [
         latin: "Subhanallahi wa bihamdihi",
         meaning: "Allah Maha Suci dan Maha Terpuji", // naskah
         repeat: 100,
-        phonemes: "",
+        phonemes: "سُبڇحَاانَللَااهِوَبِحَمدِه",
         minMsPerRep: 900,
       },
     ],
@@ -549,7 +552,7 @@ export const LEVELS: readonly Level[] = [
         latin: TAHLIL_LATIN,
         meaning: TAHLIL_MEANING,
         repeat: 100,
-        phonemes: "",
+        phonemes: TAHLIL_PHONEMES,
         minMsPerRep: 1500,
       },
     ],
