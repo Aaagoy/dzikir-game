@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import wavefile from "wavefile";
+import { Resampler } from "../../src/lib/speech/resample";
 import { readWav16kMono } from "./read-wav";
 
 const { WaveFile } = wavefile;
@@ -32,9 +33,22 @@ describe("readWav16kMono", () => {
     }
   });
 
-  test("44,1 kHz ditolak dengan pesan jelas", () => {
-    const path = write("rate.wav", 1, 44100, [0, 1, 2, 3]);
-    expect(() => readWav16kMono(path)).toThrow(/16000.*44100|44100.*16000/);
+  test.each([44100, 48000])("%i Hz mono diterima dan di-resample ke 16 kHz lewat Resampler yang sama", (rate) => {
+    const n = rate; // 1 s, 1 kHz tone at half scale
+    const samples = Array.from({ length: n }, (_, i) => Math.round(16384 * Math.sin((2 * Math.PI * 1000 * i) / rate)));
+    const path = write(`r${rate}.wav`, 1, rate, samples);
+    const pcm = readWav16kMono(path);
+    expect(Math.abs(pcm.length - 16000)).toBeLessThanOrEqual(1);
+    const expected = new Resampler(rate, 16000).process(Float32Array.from(samples, (v) => v / 32768));
+    expect(pcm.length).toBe(expected.length);
+    let maxDiff = 0;
+    for (let i = 0; i < pcm.length; i++) maxDiff = Math.max(maxDiff, Math.abs(pcm[i] - expected[i]));
+    expect(maxDiff).toBeLessThan(1e-4); // only the int16 -> float scaling may differ
+  });
+
+  test("sample rate lain (8 kHz) ditolak dengan pesan jelas", () => {
+    const path = write("rate8k.wav", 1, 8000, [0, 1, 2, 3]);
+    expect(() => readWav16kMono(path)).toThrow(/8000/);
   });
 
   test("stereo ditolak dengan pesan jelas", () => {

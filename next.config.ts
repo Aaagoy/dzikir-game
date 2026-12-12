@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     ];
     return [
       { source: "/models/:path*", headers: immutable },
+      // /ort/ file names carry no version: bumping onnxruntime-web (pinned in package.json) needs a new path or cache strategy.
       { source: "/ort/:path*", headers: immutable },
     ];
   },
