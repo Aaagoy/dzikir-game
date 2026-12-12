@@ -44,6 +44,20 @@ describe("evaluateClip", () => {
   });
 });
 
+describe("evaluateClip: step panjang", () => {
+  test("bacaan 10 detik tanpa jeda pada step 102 fonem diencode utuh (batas per step, bukan 8 detik)", async () => {
+    const lengths: number[] = [];
+    const sc: PhonemeScorer = new FakeScorer();
+    sc.encode = async (pcm) => (lengths.push(pcm.length), { frames: 1 } as unknown as Encoded);
+    const long: LevelStep = { ...step, repeat: 1, phonemes: "a".repeat(102) };
+    const pcm = new Float32Array(11 * 16000);
+    for (let i = 0; i < 10 * 16000; i++) pcm[i] = 0.3 * Math.sin(i / 5);
+    expect(await evaluateClip(pcm, long, sc, cfg)).toBe(1);
+    expect(lengths).toHaveLength(1);
+    expect(lengths[0]).toBeGreaterThanOrEqual(10 * 16000);
+  });
+});
+
 describe("scoreClip", () => {
   test("dikenali = min(hit,label)/label, salah hitung = max(0,hit-label)/max(label,1)", () => {
     expect(scoreClip(30, 33)).toEqual({ recognized: 30 / 33, overcount: 0, hits: 30 });

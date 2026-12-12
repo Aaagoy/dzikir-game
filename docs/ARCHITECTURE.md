@@ -340,7 +340,8 @@ Query leaderboard di klien: `orderBy currentStreak desc, totalReadings desc, str
 getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
   → AudioContext → AudioWorkletNode("capture")  (frame Float32, diteruskan tiap ~100 ms)
   → postMessage (transferable) → recognizer.worker.ts
-       resample ke 16 kHz mono (kalau AudioContext belum 16 kHz)
+       resample ke 16 kHz mono (kalau AudioContext belum 16 kHz): FIR windowed-sinc (Blackman, 64 tap di 48 kHz,
+         cutoff 7,2 kHz), supaya frekuensi > 8 kHz tidak terlipat ke pita ucapan
        @tilawa/core: fbank → Zipformer (onnxruntime-web, WASM, numThreads = 1) → log-prob fonem per frame
        penghitung: pemotongan ucapan + pencocokan dengan fonem target
   → postMessage hit / segment / step-done / level {rms}   ← hanya pesan FromWorker yang keluar
@@ -354,7 +355,7 @@ Protokol pesan worker:
 | worker → main | `progress {loaded, total}`, `ready`, `hit {stepId, count}`, `segment {stepId, segmentIndex}`, `step-done {stepId}`, `level {rms}` (untuk indikator mic), `error {code}` |
 
 Saat `stop`, `pause` (Jeda), keluar halaman, atau tab disembunyikan: track mic dihentikan, AudioContext ditutup, dan
-buffer di worker dikosongkan (`segmenter.reset()`). Jeda mematikan mic; melanjutkan berarti `start` lagi dengan
+buffer di worker dikosongkan (`segmenter.reset()`, riwayat resampler, dan ucapan tertunda di `Counter`). Jeda mematikan mic; melanjutkan berarti `start` lagi dengan
 `alreadyDone` = hitungan sejauh ini. Track yang berakhir sendiri (izin dicabut) atau `NotAllowedError` dari
 getUserMedia membuat state `denied`. Klien meminta mic dulu, baru mengirim `init` ke worker, jadi model tidak diunduh
 kalau izin ditolak. Worker dibuat lazily saat Mulai pertama dan dipakai ulang, sehingga model dimuat sekali per halaman.
@@ -369,8 +370,28 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
   Kalau satu ucapan berisi beberapa pengulangan tanpa jeda, coba cocokkan dengan target yang diulang k kali (k = 1..3),
   lalu ambil k terbaik.
 - **Bacaan panjang** (Ayat Kursi, al-Mu'awwidzat, sayyidul istighfar, doa): cocokkan penggalan secara berurutan.
-  Hanya penggalan berikutnya yang dicari. Pelajari juga *streaming tracker* bawaan `@tilawa/core` yang dibuat untuk
-  mengikuti bacaan Qur'an.
+  Hanya penggalan berikutnya yang dicari, sendiri atau bersama penggalan sesudahnya (dua penggalan dalam satu ucapan
+  dihitung maju 2; dipilih yang skornya tertinggi). Pelajari juga *streaming tracker* bawaan `@tilawa/core` yang dibuat
+  untuk mengikuti bacaan Qur'an.
+- **Jeda di tengah bacaan** (desain akhir, `src/lib/speech/counter.ts`). Frasa panjang satu langkah (Lv3 tahlil 102
+  fonem, Lv4 85, Lv8 131, Lv10 78, Lv11 97, Lv15 77, Lv20 102) biasanya dibaca dengan berhenti sejenak di koma, sehingga
+  VAD memotongnya menjadi beberapa ucapan yang masing-masing gagal dicocokkan dengan frasa utuh. Karena itu:
+  - `Segmenter` mengeluarkan `{ pcm, startMs, endMs }` (ms sejak awal aliran atau reset terakhir).
+  - `Counter` mencoba ucapan sendiri dulu. Kalau gagal, ucapan itu digabung (PCM disambung) dengan ucapan sebelumnya
+    yang belum cocok, mulai dari gabungan terpanjang, lalu dicoba lagi. Syaratnya: jarak antarucapan ≤ `maxJoinGapMs`
+    (1,5 detik, diukur dari tepi ucapan yang sudah dipangkas), panjang gabungan ≤ batas step (lihat di bawah), dan paling
+    banyak `maxPendingUtterances` (4) ucapan tertunda. Gabungan dipakai juga untuk k pengulangan dan pasangan penggalan.
+  - Begitu ada yang cocok, semua ucapan tertunda dibuang, jadi audio yang sudah dihitung tidak pernah ikut dihitung lagi.
+    Ucapan tertunda juga dibuang saat `setStep`, `pause`, dan `stop` (`counter.clearAudio()`); isinya hanya ada di
+    memori worker.
+  - Batas potong paksa per step = maks(`maxUtteranceMs` 8 detik, fonem satuan terpanjang × `msPerPhoneme` 150 ms).
+    Satuan = frasa untuk step berulang, penggalan terpanjang untuk step bersegmen. Lv8 menjadi 19,65 detik, Lv3/Lv20
+    15,3 detik. Worker memasang batas ini di `Segmenter` setiap `start`. Batas yang sama menjadi batas panjang gabungan.
+    Potongan paksa yang tetap terjadi (bacaan sangat lambat) bersambung tanpa celah, jadi bisa digabung lagi.
+  - `Counter` memproses ucapan satu per satu. Ucapan yang masih mengantre saat `setStep`/`pause`/`stop` dilewati
+    tanpa di-encode.
+  - Biaya: setiap percobaan gabungan = satu `encode` lagi. Bacaan tiga potong menghabiskan ±5 encode (3 sendiri + 2
+    gabungan), bukan 3. Ini perlu dipantau di HP (lihat "Catatan untuk Rencana 2" di dokumen evaluasi).
 - Ambang, panjang jeda, dan `minMsPerRep` disetel dengan **rekaman uji yang disiapkan pemilik**, yang diambil dari
   rekaman dzikir yang sudah ada di YouTube.
   - Pemilik yang mengambil dan menaruh file audio di folder lokal `eval-audio/` (gitignore). Agen AI tidak mengunduh dari YouTube.

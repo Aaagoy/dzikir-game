@@ -32,7 +32,8 @@ function help(): void {
   console.log(`Belum ada ${LABELS}, jadi evaluasi dilewati (tidak ada hasil yang ditulis).
 
 Siapkan folder ${DIR}/ (tidak ikut git) berisi:
-  1. Rekaman WAV 16 kHz, mono. Konversi dari format lain:
+  1. Rekaman WAV mono, 16 kHz, 44,1 kHz, atau 48 kHz (44,1/48 kHz di-resample dengan Resampler yang sama
+     seperti di browser). Konversi dari format lain:
        ffmpeg -i in.ext -ac 1 -ar 16000 out.wav
   2. ${LABELS}, daftar satu entri per file:
        [
@@ -82,7 +83,9 @@ async function main(): Promise<void> {
   const table = lines.join("\n");
   console.log(`\n${table}`);
 
-  const cfgLine = `Konfigurasi: scoreThreshold ${cfg.scoreThreshold}, energyThreshold ${cfg.energyThreshold}, minSilenceMs ${cfg.minSilenceMs}.`;
+  const cfgLine =
+    `Konfigurasi: scoreThreshold ${cfg.scoreThreshold}, energyThreshold ${cfg.energyThreshold}, ` +
+    `minSilenceMs ${cfg.minSilenceMs}, maxJoinGapMs ${cfg.maxJoinGapMs}, msPerPhoneme ${cfg.msPerPhoneme}.`;
   const block = `${BEGIN}\n${cfgLine}\n\n${table}\n${END}`;
   const doc = readFileSync(DOC, "utf8");
   const start = doc.indexOf(BEGIN);

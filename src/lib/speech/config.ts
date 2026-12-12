@@ -13,7 +13,17 @@ export const RECOGNIZER_CONFIG = {
   energyThreshold: 0.005,
   minSpeechMs: 300,
   minSilenceMs: 250,
+  /** Default forced-cut length; long steps get more (maxUtteranceMsForStep). */
   maxUtteranceMs: 8000,
+  /**
+   * Generous time per phoneme character at tartil pace (mad letters are written 2-4 times, so one character is about
+   * one haraka). Sets the per-step utterance limit: Lv8's 131 phonemes -> 19.65 s instead of 8 s.
+   */
+  msPerPhoneme: 150,
+  /** Unmatched utterances at most this far apart (trimmed edge to edge) may be joined into one reading. */
+  maxJoinGapMs: 1500,
+  /** Unmatched utterances kept for joining (each join attempt is one more encode). */
+  maxPendingUtterances: 4,
   /**
    * An utterance counts when (forced - free) / tokens >= this. Highest score of silence (-12.23) or white noise
    * (-5.19, 4 s at amplitude 0.5) over every level phrase, + 1.0, rounded up. TODO setel di Task 5

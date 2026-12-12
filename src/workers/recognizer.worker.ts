@@ -4,7 +4,7 @@
 import * as ort from "onnxruntime-web/wasm";
 import { getLevel } from "../content/levels";
 import { RECOGNIZER_CONFIG } from "../lib/speech/config";
-import { Counter } from "../lib/speech/counter";
+import { Counter, maxUtteranceMsForStep } from "../lib/speech/counter";
 import { getModel } from "../lib/speech/model-cache";
 import type { FromWorker, ToWorker } from "../lib/speech/protocol";
 import { Resampler } from "../lib/speech/resample";
@@ -35,9 +35,11 @@ export function createWorkerHandler(deps: WorkerHandlerDeps): (msg: ToWorker) =>
   let listening = false;
   let session = 0; // bumped by start/pause/stop; results of older utterances are dropped
 
+  /** Drops every piece of audio held in this worker: partial utterance, resampler history, pending utterances. */
   function clearAudio() {
     segmenter.reset();
     resampler?.reset();
+    counter?.clearAudio();
   }
 
   async function init(modelUrl: string, ortBase: string): Promise<void> {
@@ -64,6 +66,7 @@ export function createWorkerHandler(deps: WorkerHandlerDeps): (msg: ToWorker) =>
     const utterances = segmenter.push(resampler.process(pcm));
     const mine = session;
     for (const u of utterances) {
+      if (mine !== session) return; // paused/stopped meanwhile: do not queue more encodes
       const events = await counter.onUtterance(u);
       if (mine !== session) return;
       for (const e of events) deps.post(e);
@@ -93,6 +96,7 @@ export function createWorkerHandler(deps: WorkerHandlerDeps): (msg: ToWorker) =>
             return;
           }
           counter.setStep(step, msg.alreadyDone);
+          segmenter.setMaxUtteranceMs(maxUtteranceMsForStep(step, cfg));
           listening = true;
           return;
         }

@@ -1,11 +1,14 @@
 import type { LevelStep } from "../../src/content/types";
-import { Counter } from "../../src/lib/speech/counter";
+import { Counter, maxUtteranceMsForStep } from "../../src/lib/speech/counter";
 import type { PhonemeScorer } from "../../src/lib/speech/scorer";
-import { Segmenter, type RecognizerConfig } from "../../src/lib/speech/segmenter";
+import { Segmenter, type RecognizerConfig, type Utterance } from "../../src/lib/speech/segmenter";
 
 const CHUNK_MS = 100;
 
-/** Streams one clip through Segmenter (100 ms chunks) -> Counter and returns how many readings were counted. */
+/**
+ * Streams one clip through Segmenter (100 ms chunks, per-step utterance limit) -> Counter, the same path as the
+ * worker, and returns how many readings were counted.
+ */
 export async function evaluateClip(
   pcm: Float32Array,
   step: LevelStep,
@@ -13,10 +16,11 @@ export async function evaluateClip(
   cfg: RecognizerConfig,
 ): Promise<number> {
   const segmenter = new Segmenter(cfg);
+  segmenter.setMaxUtteranceMs(maxUtteranceMsForStep(step, cfg));
   const counter = new Counter(scorer, cfg);
   counter.setStep(step);
   let hits = 0;
-  const feed = async (utterances: Float32Array[]) => {
+  const feed = async (utterances: Utterance[]) => {
     for (const u of utterances) {
       for (const ev of await counter.onUtterance(u)) {
         if (ev.type === "hit") hits = ev.count;

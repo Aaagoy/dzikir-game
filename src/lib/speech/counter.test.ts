@@ -1,8 +1,10 @@
-import { describe, expect, test } from "vitest";
-import { Counter } from "./counter";
+import { describe, expect, test, vi } from "vitest";
+import { Counter, maxUtteranceMsForStep } from "./counter";
 import { RECOGNIZER_CONFIG } from "./config";
 import type { Encoded, PhonemeScorer } from "./scorer";
+import type { Utterance } from "./segmenter";
 import type { LevelStep } from "../../content/types";
+import { getLevel } from "../../content/levels";
 
 const cfg = { ...RECOGNIZER_CONFIG, scoreThreshold: -2, maxRepeatsPerUtterance: 3 };
 const GOOD = -0.5;
@@ -23,7 +25,7 @@ class FakeScorer implements PhonemeScorer {
   }
 }
 
-const pcm = new Float32Array(16000);
+const pcm: Utterance = { pcm: new Float32Array(16000), startMs: 0, endMs: 1000 };
 const step = (over: Partial<LevelStep> = {}): LevelStep => ({
   id: "s1", arabic: "", latin: "", meaning: "", repeat: 33, phonemes: "ab", minMsPerRep: 500, ...over,
 });
@@ -132,4 +134,251 @@ test("fonem pengulangan digabung tanpa spasi (spasi bukan token model)", async (
   c.setStep(step());
   await c.onUtterance(pcm);
   expect(seen).toEqual(["ab", "abab", "ababab"]);
+});
+
+/**
+ * Scorer that knows which pieces of audio it was given: a piece is a constant-valued PCM block, and encode() records
+ * the run of piece values ("1", "1,2", ...). `fn(audio, phonemes)` decides the score.
+ */
+class AudioScorer implements PhonemeScorer {
+  audios: string[] = [];
+  lengths: number[] = [];
+  gate: Promise<void> | null = null;
+  constructor(public fn: (audio: string, phonemes: string) => number) {}
+  async encode(pcm16k: Float32Array): Promise<Encoded> {
+    const runs: number[] = [];
+    for (const v of pcm16k) if (runs.at(-1) !== v) runs.push(v);
+    const audio = runs.join(",");
+    this.audios.push(audio);
+    this.lengths.push(pcm16k.length);
+    if (this.gate) await this.gate;
+    return { frames: 1, audio } as unknown as Encoded;
+  }
+  score(e: Encoded, phonemes: string): number {
+    return this.fn((e as unknown as { audio: string }).audio, phonemes);
+  }
+  isValidPhonemes(): boolean {
+    return true;
+  }
+}
+
+/** A piece of audio with value `v` from startMs, `ms` long. */
+const piece = (v: number, startMs: number, ms = 500): Utterance => ({
+  pcm: new Float32Array((ms * 16000) / 1000).fill(v),
+  startMs,
+  endMs: startMs + ms,
+});
+
+const table = (t: Record<string, number>) => (audio: string, phonemes: string) => t[`${audio}|${phonemes}`] ?? BAD;
+
+describe("Counter: menggabung ucapan yang terpotong jeda", () => {
+  test("frasa terpotong jadi 3 ucapan dengan jeda pendek → dihitung 1", async () => {
+    const sc = new AudioScorer(table({ "1,2,3|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step({ repeat: 3 }));
+    expect(await c.onUtterance(piece(1, 0))).toEqual([]);
+    expect(await c.onUtterance(piece(2, 800))).toEqual([]);
+    expect(await c.onUtterance(piece(3, 1600))).toEqual([{ type: "hit", stepId: "s1", count: 1 }]);
+    expect(sc.audios).toContain("1,2,3");
+  });
+
+  test("gabungan terpanjang dicoba dulu; satu encode gabungan cukup kalau cocok", async () => {
+    const sc = new AudioScorer(table({ "1,2,3|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    await c.onUtterance(piece(1, 0));
+    await c.onUtterance(piece(2, 800));
+    sc.audios = [];
+    await c.onUtterance(piece(3, 1600));
+    expect(sc.audios).toEqual(["3", "1,2,3"]);
+  });
+
+  test("awalan sampah (batuk) tidak menghalangi: gabungan yang lebih pendek juga dicoba", async () => {
+    const sc = new AudioScorer(table({ "2,3|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    await c.onUtterance(piece(9, 0));
+    await c.onUtterance(piece(2, 800));
+    expect(await c.onUtterance(piece(3, 1600))).toEqual([{ type: "hit", stepId: "s1", count: 1 }]);
+  });
+
+  test("jeda panjang (> maxJoinGapMs) tidak digabung", async () => {
+    const sc = new AudioScorer(table({ "1,2|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    expect(await c.onUtterance(piece(1, 0))).toEqual([]);
+    expect(await c.onUtterance(piece(2, 500 + cfg.maxJoinGapMs + 100))).toEqual([]);
+    expect(sc.audios).not.toContain("1,2");
+  });
+
+  test("audio yang sudah terhitung tidak pernah digabung lagi (tidak dobel)", async () => {
+    const sc = new AudioScorer(table({ "1|ab": GOOD, "1,2|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    expect(await c.onUtterance(piece(1, 0))).toEqual([{ type: "hit", stepId: "s1", count: 1 }]);
+    expect(await c.onUtterance(piece(2, 800))).toEqual([]);
+    expect(sc.audios).not.toContain("1,2");
+  });
+
+  test("bagian dari gabungan yang sudah cocok tidak dipakai lagi untuk ucapan berikutnya", async () => {
+    const sc = new AudioScorer(table({ "1,2|ab": GOOD, "1,2,3|ab": GOOD, "2,3|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    await c.onUtterance(piece(1, 0));
+    expect(await c.onUtterance(piece(2, 800))).toEqual([{ type: "hit", stepId: "s1", count: 1 }]);
+    expect(await c.onUtterance(piece(3, 1600))).toEqual([]);
+    expect(sc.audios.filter((a) => a.includes(",3"))).toEqual([]);
+  });
+
+  test("gabungan yang melebihi batas panjang step tidak dicoba", async () => {
+    const short = { ...cfg, maxUtteranceMs: 2000 }; // "ab" = 2 phonemes, so the step limit is 2000 ms
+    const sc = new AudioScorer(table({ "1,2|ab": GOOD }));
+    const c = new Counter(sc, short);
+    c.setStep(step());
+    await c.onUtterance(piece(1, 0, 1500));
+    expect(await c.onUtterance(piece(2, 1700, 1500))).toEqual([]);
+    expect(sc.audios).toEqual(["1", "2"]);
+  });
+
+  test("ucapan tertunda paling banyak maxPendingUtterances", async () => {
+    const sc = new AudioScorer(() => BAD);
+    const c = new Counter(sc, { ...cfg, maxPendingUtterances: 2 });
+    c.setStep(step());
+    for (let i = 1; i <= 4; i++) await c.onUtterance(piece(i, (i - 1) * 600));
+    sc.audios = [];
+    await c.onUtterance(piece(5, 2400));
+    expect(sc.audios).toEqual(["5", "3,4,5", "4,5"]);
+  });
+
+  test("setStep dan clearAudio membuang ucapan tertunda", async () => {
+    const sc = new AudioScorer(table({ "1,2|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    await c.onUtterance(piece(1, 0));
+    c.setStep(step());
+    expect(await c.onUtterance(piece(2, 800))).toEqual([]);
+    await c.onUtterance(piece(1, 1600));
+    c.clearAudio();
+    expect(await c.onUtterance(piece(2, 2400))).toEqual([]);
+    expect(sc.audios).not.toContain("1,2");
+  });
+
+  test("gabungan juga dipakai untuk pengulangan k: 2 bacaan terpotong jeda → count 2", async () => {
+    const sc = new AudioScorer(table({ "1,2|abab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    await c.onUtterance(piece(1, 0));
+    expect(await c.onUtterance(piece(2, 800))).toEqual([{ type: "hit", stepId: "s1", count: 2 }]);
+  });
+});
+
+describe("Counter: step bersegmen", () => {
+  const segStep = (n: number) =>
+    step({
+      repeat: 1,
+      phonemes: undefined,
+      segments: Array.from({ length: n }, (_, i) => ({ arabic: "", latin: "", phonemes: `p${i}` })),
+    });
+
+  test("dua segmen dibaca dalam satu ucapan → maju 2 (dua event segment berurutan)", async () => {
+    const sc = new AudioScorer(table({ "1|p0p1": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(segStep(3));
+    expect(await c.onUtterance(piece(1, 0))).toEqual([
+      { type: "segment", stepId: "s1", segmentIndex: 0 },
+      { type: "segment", stepId: "s1", segmentIndex: 1 },
+    ]);
+    sc.fn = table({ "2|p2": GOOD });
+    expect(await c.onUtterance(piece(2, 800))).toEqual([
+      { type: "segment", stepId: "s1", segmentIndex: 2 },
+      { type: "step-done", stepId: "s1" },
+    ]);
+  });
+
+  test("dua segmen terakhir dalam satu ucapan → step-done", async () => {
+    const sc = new AudioScorer(table({ "1|p0p1": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(segStep(2));
+    expect(await c.onUtterance(piece(1, 0))).toEqual([
+      { type: "segment", stepId: "s1", segmentIndex: 0 },
+      { type: "segment", stepId: "s1", segmentIndex: 1 },
+      { type: "step-done", stepId: "s1" },
+    ]);
+  });
+
+  test("skor segmen tunggal lebih tinggi dari pasangan → maju 1", async () => {
+    const sc = new AudioScorer(table({ "1|p0": -0.2, "1|p0p1": -1.5 }));
+    const c = new Counter(sc, cfg);
+    c.setStep(segStep(3));
+    expect(await c.onUtterance(piece(1, 0))).toEqual([{ type: "segment", stepId: "s1", segmentIndex: 0 }]);
+  });
+
+  test("jeda di tengah satu segmen → potongannya digabung dan segmen dihitung", async () => {
+    const sc = new AudioScorer(table({ "1,2|p0": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(segStep(3));
+    expect(await c.onUtterance(piece(1, 0))).toEqual([]);
+    expect(await c.onUtterance(piece(2, 800))).toEqual([{ type: "segment", stepId: "s1", segmentIndex: 0 }]);
+  });
+});
+
+describe("Counter: pembatalan sebelum encode", () => {
+  test("ucapan yang mengantre dilewati (tanpa encode) setelah setStep", async () => {
+    const sc = new AudioScorer(() => GOOD);
+    let release!: () => void;
+    sc.gate = new Promise((r) => (release = r));
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    const a = c.onUtterance(piece(1, 0));
+    const b = c.onUtterance(piece(2, 800));
+    await vi.waitFor(() => expect(sc.audios).toEqual(["1"])); // first encode is running
+    c.setStep(step());
+    release();
+    expect(await a).toEqual([]);
+    expect(await b).toEqual([]);
+    expect(sc.audios).toEqual(["1"]); // the queued utterance was never encoded
+  });
+
+  test("clearAudio juga membatalkan ucapan yang mengantre", async () => {
+    const sc = new AudioScorer(() => GOOD);
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    const a = c.onUtterance(piece(1, 0));
+    c.clearAudio();
+    expect(await a).toEqual([]);
+    expect(sc.audios).toEqual([]);
+  });
+});
+
+describe("maxUtteranceMsForStep", () => {
+  test("frasa pendek → batas bawaan config", () => {
+    expect(maxUtteranceMsForStep(step({ phonemes: "a".repeat(16) }), cfg)).toBe(cfg.maxUtteranceMs);
+  });
+
+  test("frasa panjang → jumlah fonem × msPerPhoneme (Lv8: 131 fonem > 8 detik)", () => {
+    const lv8 = getLevel(8)!.steps[0];
+    const ms = maxUtteranceMsForStep(lv8, cfg);
+    expect(ms).toBeGreaterThan(8000);
+    expect(ms).toBe([...lv8.phonemes!].length * cfg.msPerPhoneme);
+  });
+
+  test("step bersegmen → segmen terpanjang", () => {
+    const s = step({
+      phonemes: undefined,
+      segments: [10, 80, 20].map((n) => ({ arabic: "", latin: "", phonemes: "a".repeat(n) })),
+    });
+    expect(maxUtteranceMsForStep(s, cfg)).toBe(80 * cfg.msPerPhoneme);
+  });
+
+  test("ucapan panjang (12 detik) untuk step panjang diencode utuh dan dihitung 1", async () => {
+    const sc = new AudioScorer(table({ "1|ab": GOOD }));
+    const c = new Counter(sc, cfg);
+    c.setStep(getLevel(3)!.steps[1]); // lv3-tahlil, 102 phonemes
+    sc.fn = (audio) => (audio === "1" ? GOOD : BAD);
+    expect(await c.onUtterance(piece(1, 0, 12000))).toEqual([
+      { type: "hit", stepId: "lv3-tahlil", count: 1 },
+      { type: "step-done", stepId: "lv3-tahlil" },
+    ]);
+    expect(sc.lengths).toEqual([12 * 16000]);
+  });
 });

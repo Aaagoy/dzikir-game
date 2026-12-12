@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createWorkerHandler } from "./recognizer.worker";
 import { FROM_WORKER_KEYS, type FromWorker, type ToWorker } from "../lib/speech/protocol";
+import { Counter } from "../lib/speech/counter";
 import { Segmenter } from "../lib/speech/segmenter";
 import type { Encoded, PhonemeScorer } from "../lib/speech/scorer";
 
@@ -73,6 +74,60 @@ describe("recognizer worker handler", () => {
     expect(reset).toHaveBeenCalledTimes(1);
     await handle({ type: "stop" });
     expect(reset).toHaveBeenCalledTimes(2);
+  });
+
+  test("pause dan stop membuang ucapan tertunda di Counter (clearAudio)", async () => {
+    const clear = vi.spyOn(Counter.prototype, "clearAudio");
+    const { handle } = setup();
+    await handle(init);
+    await handle({ type: "start", levelId: 1, stepIndex: 0, alreadyDone: 0 });
+    clear.mockClear();
+
+    await handle({ type: "pause" });
+    expect(clear).toHaveBeenCalledTimes(1);
+    await handle({ type: "stop" });
+    expect(clear).toHaveBeenCalledTimes(2);
+  });
+
+  test("step panjang (Lv3 tahlil): bacaan 10 detik tanpa jeda diencode utuh, tidak dipotong di 8 detik", async () => {
+    const lengths: number[] = [];
+    const scorer: PhonemeScorer = { ...fakeScorer, encode: async (pcm) => (lengths.push(pcm.length), { frames: 1 } as unknown as Encoded) };
+    const { posted, handle } = setup({ createScorer: async () => scorer });
+    await handle(init);
+    await handle({ type: "start", levelId: 3, stepIndex: 1, alreadyDone: 0 });
+    await handle({ type: "audio", pcm: tone(10, 16000, 0.5), sampleRate: 16000 });
+    await handle({ type: "audio", pcm: new Float32Array(8000), sampleRate: 16000 });
+
+    expect(lengths).toHaveLength(1);
+    expect(lengths[0]).toBeGreaterThanOrEqual(10 * 16000);
+    expect(posted).toContainEqual({ type: "hit", stepId: "lv3-tahlil", count: 1 });
+  });
+
+  test("ucapan yang mengantre saat pause tidak diencode", async () => {
+    let encodes = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const scorer: PhonemeScorer = {
+      ...fakeScorer,
+      encode: async () => {
+        encodes++;
+        await gate;
+        return { frames: 1 } as unknown as Encoded;
+      },
+      score: () => -99, // nothing matches, so every utterance would be tried
+    };
+    const { posted, handle } = setup({ createScorer: async () => scorer });
+    await handle(init);
+    await handle({ type: "start", levelId: 1, stepIndex: 0, alreadyDone: 0 });
+    const a = handle({ type: "audio", pcm: Float32Array.of(...tone(0.6, 16000, 0.5), ...new Float32Array(8000)), sampleRate: 16000 });
+    const b = handle({ type: "audio", pcm: Float32Array.of(...tone(0.6, 16000, 0.5), ...new Float32Array(8000)), sampleRate: 16000 });
+    await vi.waitFor(() => expect(encodes).toBe(1));
+    await handle({ type: "pause" });
+    release();
+    await Promise.all([a, b]);
+
+    expect(encodes).toBe(1);
+    expect(posted.some((m) => m.type === "hit")).toBe(false);
   });
 
   test("ucapan yang terpotong oleh pause tidak dihitung setelah start lagi", async () => {
