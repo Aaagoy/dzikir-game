@@ -104,4 +104,14 @@ describe("getModel", () => {
     await expect(getModel({ url: URL_, cacheStorage: storage, fetchFn })).rejects.toThrow();
     expect(stores.get(MODEL_CACHE_NAME)?.has(URL_) ?? false).toBe(false);
   });
+
+  test("salinan di cache tidak ikut berubah kalau hasil yang dikembalikan diubah", async () => {
+    const { storage } = fakeCaches();
+    const fetchFn = fakeFetch({ chunks: [[1, 2, 3]], contentLength: 3 });
+
+    const bytes = await getModel({ url: URL_, cacheStorage: storage, fetchFn });
+    bytes.fill(0);
+    const again = await getModel({ url: URL_, cacheStorage: storage, fetchFn });
+    expect(Array.from(again)).toEqual([1, 2, 3]);
+  });
 });

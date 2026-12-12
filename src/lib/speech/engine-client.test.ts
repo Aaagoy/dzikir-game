@@ -203,4 +203,91 @@ describe("createRecognizerClient", () => {
     client.dispose();
     expect(worker.terminate).toHaveBeenCalled();
   });
+
+  test("dua start() tumpang tindih (klik ganda) → recorder hanya dinyalakan sekali dan tetap hidup", async () => {
+    const { client, worker, recorder } = setup();
+    const first = client.start(1);
+    expect(client.starting).toBe(true);
+    const second = client.start(1);
+    await Promise.all([first, second]);
+
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+    expect(recorder.stop).not.toHaveBeenCalled();
+    expect(client.starting).toBe(false);
+    worker.emit({ type: "ready" });
+    expect(client.state).toBe("listening");
+  });
+
+  test("start lama yang basi tidak mematikan mic milik start baru", async () => {
+    const worker = new FakeWorker();
+    const resolvers: (() => void)[] = [];
+    const recorder = new FakeRecorder();
+    recorder.start.mockImplementation(async (onPcm) => {
+      await new Promise<void>((r) => resolvers.push(r)); // getUserMedia pending
+      recorder.onPcm = onPcm;
+    });
+    const client = createRecognizerClient({ workerFactory: () => worker as unknown as Worker, recorder, support: supported });
+
+    const first = client.start(1);
+    await vi.waitFor(() => expect(resolvers).toHaveLength(1));
+    client.stop(); // Stop while #1 waits for the mic
+    const stopsAfterCancel = recorder.stop.mock.calls.length;
+    const second = client.start(1);
+    await vi.waitFor(() => expect(resolvers).toHaveLength(2));
+    resolvers[1](); // #2 gets the mic first
+    await second;
+    resolvers[0](); // then the stale #1 resolves
+    await first;
+
+    expect(recorder.stop.mock.calls.length).toBe(stopsAfterCancel);
+    worker.emit({ type: "ready" });
+    expect(client.state).toBe("listening");
+    client.pause();
+    expect(recorder.stop.mock.calls.length).toBe(stopsAfterCancel + 1); // micOn still owned by #2
+  });
+
+  test("start lama yang basi lalu gagal tidak menghapus status mic milik start baru", async () => {
+    const worker = new FakeWorker();
+    const settle: { ok: () => void; fail: (e: unknown) => void }[] = [];
+    const recorder = new FakeRecorder();
+    recorder.start.mockImplementation(
+      () => new Promise<void>((ok, fail) => settle.push({ ok, fail })),
+    );
+    const client = createRecognizerClient({ workerFactory: () => worker as unknown as Worker, recorder, support: supported });
+
+    const first = client.start(1);
+    await vi.waitFor(() => expect(settle).toHaveLength(1));
+    client.stop();
+    const second = client.start(1);
+    await vi.waitFor(() => expect(settle).toHaveLength(2));
+    settle[1].ok();
+    await second;
+    settle[0].fail(new DOMException("aborted", "AbortError"));
+    await first;
+
+    expect(client.state).toBe("loading-model");
+    const before = recorder.stop.mock.calls.length;
+    client.stop();
+    expect(recorder.stop.mock.calls.length).toBe(before + 1); // mic really switched off
+  });
+
+  test("worker onerror → worker dihentikan, start berikutnya membuat worker baru dan init ulang", async () => {
+    const workers: FakeWorker[] = [];
+    const recorder = new FakeRecorder();
+    const workerFactory = vi.fn(() => {
+      const w = new FakeWorker();
+      workers.push(w);
+      return w as unknown as Worker;
+    });
+    const client = createRecognizerClient({ workerFactory, recorder, support: supported });
+
+    await client.start(1);
+    workers[0].onerror?.({} as ErrorEvent);
+    expect(client.state).toBe("error");
+    expect(workers[0].terminate).toHaveBeenCalled();
+
+    await client.start(1);
+    expect(workerFactory).toHaveBeenCalledTimes(2);
+    expect(workers[1].types()).toEqual(["init"]);
+  });
 });

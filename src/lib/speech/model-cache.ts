@@ -49,11 +49,13 @@ export async function getModel(opts: {
     bytes.set(c, pos);
     pos += c.length;
   }
+  chunks.length = 0; // let the chunks be collected before the cache copy is made
 
   try {
+    // Response copies the bytes, so `bytes` can be returned as-is.
     await cache.put(
       url,
-      new Response(bytes.slice(), {
+      new Response(bytes, {
         headers: { "content-type": "application/octet-stream", "content-length": String(loaded) },
       }),
     );

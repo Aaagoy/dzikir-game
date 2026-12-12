@@ -35,6 +35,7 @@ export default function RecognizerDebug() {
   const [levelId, setLevelId] = useState(1);
   const [stepIndex, setStepIndex] = useState(0);
   const [mic, setMic] = useState<MicState>("idle");
+  const [starting, setStarting] = useState(false);
   const [done, setDone] = useState(0);
   const [stepDone, setStepDone] = useState(false);
   const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
@@ -91,6 +92,7 @@ export default function RecognizerDebug() {
       });
       c.subscribe((s, e) => {
         setMic(s);
+        setStarting(c.starting);
         if (e) onEvent(e);
       });
       clientRef.current = c;
@@ -123,7 +125,7 @@ export default function RecognizerDebug() {
     if (mic === "listening") void clientRef.current?.start(nextLevel, nextStep, 0);
   }
 
-  const busy = mic === "listening" || mic === "downloading" || mic === "loading-model";
+  const busy = starting || mic === "listening" || mic === "downloading" || mic === "loading-model";
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-6 font-sans">
@@ -186,7 +188,7 @@ export default function RecognizerDebug() {
           type="button"
           className="rounded bg-zinc-700 px-4 py-2 font-medium text-white disabled:opacity-50"
           onClick={onStop}
-          disabled={mic === "idle"}
+          disabled={mic === "idle" && !starting}
         >
           Stop
         </button>

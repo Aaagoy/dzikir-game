@@ -18,6 +18,8 @@ type StartArgs = { levelId: number; stepIndex: number; alreadyDone: number };
 
 export type RecognizerClient = {
   readonly state: MicState;
+  /** True from start() until the mic is on (or start failed/was cancelled). Further start() calls are ignored. */
+  readonly starting: boolean;
   subscribe(fn: Listener): () => void;
   start(levelId: number, stepIndex?: number, alreadyDone?: number): Promise<void>;
   /** Mic off, worker buffers dropped. Resume with start(levelId, stepIndex, countSoFar). */
@@ -45,7 +47,9 @@ export function createRecognizerClient(deps: {
   let model: "none" | "loading" | "ready" = "none";
   let pending: StartArgs | null = null; // start to send once the model is ready
   let session = 0; // bumped by start/pause/stop; stale async work checks it
-  let micOn = false;
+  let micOn = false; // only changed by the current session
+  let recorderOwner = 0; // session that last called recorder.start()
+  let starting = false;
 
   function notify(e?: FromWorker) {
     for (const fn of [...listeners]) fn(state, e);
@@ -69,6 +73,19 @@ export function createRecognizerClient(deps: {
     deps.recorder.stop();
   }
 
+  function setStarting(v: boolean) {
+    if (v === starting) return;
+    starting = v;
+    notify();
+  }
+
+  /** Invalidates any in-flight start(); its later steps see a stale session and leave the mic alone. */
+  function cancelStart() {
+    session++;
+    pending = null;
+    setStarting(false);
+  }
+
   function onMessage(e: MessageEvent<FromWorker>) {
     const msg = e.data;
     switch (msg.type) {
@@ -87,8 +104,7 @@ export function createRecognizerClient(deps: {
         break;
       case "error":
         if (msg.code !== "internal") model = "none";
-        pending = null;
-        session++;
+        cancelStart();
         micOff();
         post({ type: "stop" });
         setState("error");
@@ -102,9 +118,11 @@ export function createRecognizerClient(deps: {
       worker = deps.workerFactory();
       worker.onmessage = onMessage;
       worker.onerror = () => {
+        // The worker may be broken: drop it so the next start() spawns a fresh one.
+        worker?.terminate();
+        worker = null;
         model = "none";
-        pending = null;
-        session++;
+        cancelStart();
         micOff();
         setState("error");
       };
@@ -119,8 +137,7 @@ export function createRecognizerClient(deps: {
 
   function onRecorderEnd(reason: RecorderEndReason) {
     micOff(); // the recorder already released the mic; stop() again is harmless and guarantees it
-    session++;
-    pending = null;
+    cancelStart();
     if (reason === "hidden") {
       post({ type: "pause" });
       setState("paused");
@@ -128,6 +145,32 @@ export function createRecognizerClient(deps: {
       post({ type: "stop" });
       setState("denied");
     }
+  }
+
+  /** Support check + mic. Leaves micOn true only if this session still owns a running recorder. */
+  async function startMic(mine: number): Promise<void> {
+    const support = await deps.support();
+    if (mine !== session) return;
+    if (!support.ok) {
+      setState("unsupported");
+      return;
+    }
+
+    recorderOwner = mine;
+    micOn = true;
+    try {
+      await deps.recorder.start(onPcm, (reason) => {
+        if (recorderOwner === mine) onRecorderEnd(reason);
+      });
+    } catch (err) {
+      if (mine !== session) return; // cancelled meanwhile; a newer session may own the mic now
+      micOn = false;
+      const name = (err as { name?: unknown } | null)?.name;
+      setState(typeof name === "string" && DENIED_ERRORS.has(name) ? "denied" : "error");
+      return;
+    }
+    // Cancelled while getUserMedia was pending: release the mic only if no newer start() took the recorder.
+    if (mine !== session && recorderOwner === mine) deps.recorder.stop();
   }
 
   async function start(levelId: number, stepIndex = 0, alreadyDone = 0): Promise<void> {
@@ -142,28 +185,16 @@ export function createRecognizerClient(deps: {
       return;
     }
 
-    const mine = ++session;
-    const support = await deps.support();
-    if (mine !== session) return;
-    if (!support.ok) {
-      setState("unsupported");
-      return;
-    }
+    if (starting) return; // a start is already in flight (e.g. double click)
 
+    const mine = ++session;
+    setStarting(true);
     try {
-      micOn = true;
-      await deps.recorder.start(onPcm, onRecorderEnd);
-    } catch (err) {
-      micOn = false;
-      if (mine !== session) return;
-      const name = (err as { name?: unknown } | null)?.name;
-      setState(typeof name === "string" && DENIED_ERRORS.has(name) ? "denied" : "error");
-      return;
+      await startMic(mine);
+    } finally {
+      if (mine === session) setStarting(false);
     }
-    if (mine !== session) {
-      micOff();
-      return;
-    }
+    if (mine !== session || !micOn) return;
 
     ensureWorker();
     if (model === "ready") {
@@ -180,16 +211,14 @@ export function createRecognizerClient(deps: {
   }
 
   function pause() {
-    session++;
-    pending = null;
+    cancelStart();
     micOff();
     post({ type: "pause" });
     if (state !== "idle" && state !== "denied" && state !== "unsupported" && state !== "error") setState("paused");
   }
 
   function stop() {
-    session++;
-    pending = null;
+    cancelStart();
     micOff();
     post({ type: "stop" });
     setState("idle");
@@ -198,6 +227,9 @@ export function createRecognizerClient(deps: {
   return {
     get state() {
       return state;
+    },
+    get starting() {
+      return starting;
     },
     subscribe(fn) {
       listeners.add(fn);
