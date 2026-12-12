@@ -44,13 +44,13 @@ describe("Counter", () => {
   });
 
   test("ucapan berisi 2 pengulangan (k=2 skor tertinggi) → count naik 2, satu event", async () => {
-    const c = new Counter(new FakeScorer({ ab: -1.5, "ab ab": -0.2, "ab ab ab": -1.0 }), cfg);
+    const c = new Counter(new FakeScorer({ ab: -1.5, "abab": -0.2, "ababab": -1.0 }), cfg);
     c.setStep(step());
     expect(await c.onUtterance(pcm)).toEqual([{ type: "hit", stepId: "s1", count: 2 }]);
   });
 
   test("hitungan tidak melebihi repeat; setelah penuh → step-done sekali, ucapan berikutnya diabaikan", async () => {
-    const sc = new FakeScorer({ ab: -1, "ab ab": -0.3, "ab ab ab": -0.1 });
+    const sc = new FakeScorer({ ab: -1, "abab": -0.3, "ababab": -0.1 });
     const c = new Counter(sc, cfg);
     c.setStep(step({ repeat: 4 }), 2);
     const ev = await c.onUtterance(pcm); // remaining 2 → k max 2
@@ -121,4 +121,15 @@ describe("Counter", () => {
     expect(await p).toEqual([]);
     expect(await c.onUtterance(pcm)).toEqual([{ type: "hit", stepId: "s1", count: 6 }]);
   });
+});
+
+test("fonem pengulangan digabung tanpa spasi (spasi bukan token model)", async () => {
+  const seen: string[] = [];
+  const sc = new FakeScorer();
+  const orig = sc.score.bind(sc);
+  sc.score = (e, p) => (seen.push(p), orig(e, p));
+  const c = new Counter(sc, cfg);
+  c.setStep(step());
+  await c.onUtterance(pcm);
+  expect(seen).toEqual(["ab", "abab", "ababab"]);
 });

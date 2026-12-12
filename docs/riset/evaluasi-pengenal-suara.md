@@ -101,5 +101,36 @@ Task 5**. Pengukuran dengan `onnxruntime-node` di laptop pengembang, model a0w i
 - Catatan untuk Task 4–5: skor derau naik kalau ucapan makin panjang (derau 8 s lebih tinggi dari 2 s pada amplitudo
   0,1), karena jalur paksa punya lebih banyak frame untuk menaruh token. Skor ucapan panjang dan pendek mungkin perlu
   ambang atau normalisasi berbeda.
+- Perbaikan Task 5: `Counter` dulu menggabung pengulangan dengan spasi, padahal spasi bukan token model (`invalid phonemes`); kini digabung tanpa spasi.
 - Waktu `encode` di Node (CPU, int8): ±0,3–1 s untuk 0,5–2 s audio dan ±2–2,6 s untuk 8 s audio. Muat model ±6–7 s.
   Kecepatan di browser (WASM 1 thread) belum diukur.
+
+## Hasil
+
+**Status: gerbang akurasi menunggu rekaman pemilik.** `eval-audio/` belum ada, jadi `scoreThreshold`,
+`energyThreshold`, `minSilenceMs`, dan `minMsPerRep` masih nilai awal (lihat "Ambang awal") dan belum diuji pada suara
+manusia sungguhan. Script evaluasi sudah siap (`scripts/eval-recognizer.ts`).
+
+Langkah untuk pemilik (atau agen berikutnya):
+
+1. Siapkan `eval-audio/` (tidak ikut git). Isi dengan rekaman WAV 16 kHz mono; konversi dengan
+   `ffmpeg -i in.ext -ac 1 -ar 16000 out.wav`.
+2. Buat `eval-audio/labels.json`, satu entri per file:
+   `[{ "file": "lv1-a.wav", "levelId": 1, "stepId": "lv1-tasbih", "count": 33 }, ...]`. Sertakan beberapa klip obrolan
+   atau bunyi latar dengan `"count": 0`.
+3. Jalankan `npm run eval:speech`. Script mencetak tabel per level dan menulis ulang blok di bawah ini.
+4. Setel `scoreThreshold`, `energyThreshold`, `minSilenceMs`, dan `minMsPerRep` (di `src/lib/speech/config.ts` dan
+   `src/content/levels.ts`), ulangi langkah 3 sampai rata-rata **dikenali ≥ 90% dan salah hitung ≤ 5%**.
+5. Gerbang: kalau target belum tercapai tetapi **dikenali ≥ 75% dan salah hitung ≤ 10%**, lanjut dan catat level yang
+   lemah. Kalau di bawah batas itu, berhenti dan laporkan angka per level ke pemilik.
+
+Hal yang perlu dicek saat menyetel:
+
+- Skor derau naik seiring panjang ucapan, jadi pertimbangkan ambang yang bergantung panjang ucapan.
+- `scoreThreshold` −4,0 saat ini hanya berasal dari hening dan derau putih, belum dari suara sungguhan.
+- Batas bawah `energyThreshold` 0,005 berasal dari hening digital, bukan derau mic sungguhan.
+- Hit per klip dibatasi `repeat` pada step, jadi salah hitung hanya terlihat sampai batas itu.
+
+<!-- eval:begin -->
+Belum dijalankan pada rekaman.
+<!-- eval:end -->

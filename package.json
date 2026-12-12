@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval:speech": "tsx scripts/eval-recognizer.ts"
   },
   "dependencies": {
     "@tilawa/core": "0.4.0",

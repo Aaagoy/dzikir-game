@@ -16,7 +16,7 @@ export default defineConfig({
           name: "unit",
           globals: true,
           environment: "node",
-          include: ["src/**/*.test.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
           exclude: ["src/**/*.dom.test.{ts,tsx}"],
         },
       },

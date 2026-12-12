@@ -47,7 +47,7 @@ export class Counter {
       let bestK = 0;
       let best = -Infinity;
       for (let k = 1; k <= maxK; k++) {
-        const s = this.scorer.score(enc, (step.phonemes + " ").repeat(k).trim());
+        const s = this.scorer.score(enc, step.phonemes.repeat(k));
         if (s >= this.cfg.scoreThreshold && s > best) {
           best = s;
           bestK = k;
