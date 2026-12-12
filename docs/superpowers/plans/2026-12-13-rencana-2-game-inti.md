@@ -31,7 +31,7 @@ main digerakkan reducer murni (`play-machine`) yang menerima kejadian `engine-cl
 - Bentuk error API: `{ "error": { "code", "message", "availableAt"? } }`. Kode Rencana 2: `UNAUTHENTICATED` (401),
   `INVALID_REQUEST` (400), `TRIAL_LIMIT` (403), `LEVEL_LOCKED` (403), `RUN_NOT_FOUND` (404), `TOO_FAST` (422),
   `INTERNAL` (500). `INVALID_REQUEST` dan `INTERNAL` baru: tambahkan ke ARCHITECTURE §6.
-- Route Handler: `export const runtime = "nodejs"`, input divalidasi `zod`, `src/lib/firebase/admin.ts` diawali
+- Route Handler: runtime Node.js bawaan (jangan menulis `export const runtime`, karena Next 16 dengan `cacheComponents` menolaknya), input divalidasi `zod`, `src/lib/firebase/admin.ts` diawali
   `import "server-only"`.
 - Emulator: project id **`demo-jariyah`** (awalan `demo-` = tanpa kredensial asli), auth 9099, firestore 8085, UI 4000.
 - **Warna hanya lewat token tema** (DESIGN-SYSTEM §3). Komponen tidak memakai hex dan tidak memakai palet Tailwind

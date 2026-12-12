@@ -62,7 +62,7 @@ Sebelum menyatakan pekerjaan selesai, `lint`, `test`, `test:emu`, dan `build` ha
 ## Konvensi
 
 - Kode, nama variabel, dan komentar dalam bahasa Inggris. Teks untuk pemain dalam bahasa Indonesia.
-- Route Handler memakai runtime Node.js, validasi input dengan `zod`, dan bentuk error dari ARCHITECTURE §6.
+- Route Handler memakai runtime Node.js bawaan (tanpa `export const runtime`, karena `cacheComponents` aktif), validasi input dengan `zod`, dan bentuk error dari ARCHITECTURE §6.
 - `src/lib/firebase/admin.ts` hanya untuk server (`import "server-only"`).
 - Komponen client hanya diberi `"use client"` kalau memang perlu.
 - Kalau mengubah perilaku yang tertulis di dokumen, perbarui dokumennya di perubahan yang sama.
