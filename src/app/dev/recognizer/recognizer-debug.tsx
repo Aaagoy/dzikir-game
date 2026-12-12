@@ -37,6 +37,16 @@ const UNSUPPORTED_TEXT: Record<UnsupportedReason, string> = {
 /** RMS shown as a full bar. */
 const RMS_FULL = 0.2;
 
+/** Option text longer than this is cut, so a long step does not widen the select past the page. */
+const OPTION_MAX_CHARS = 48;
+
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:focus-visible:outline-emerald-400";
+
+const clip = (text: string) => (text.length > OPTION_MAX_CHARS ? `${text.slice(0, OPTION_MAX_CHARS - 1)}…` : text);
+
+const now = () => new Date().toLocaleTimeString("id-ID", { hour12: false });
+
 const mb = (bytes: number) => (bytes / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
 function stepAt(levelId: number, stepIndex: number) {
@@ -44,7 +54,7 @@ function stepAt(levelId: number, stepIndex: number) {
   return { level, step: level.steps[stepIndex] ?? level.steps[0] };
 }
 
-export default function RecognizerDebug() {
+export default function RecognizerDebug({ arabicClassName }: { arabicClassName: string }) {
   const [levelId, setLevelId] = useState(1);
   const [stepIndex, setStepIndex] = useState(0);
   const [mic, setMic] = useState<MicState>("idle");
@@ -71,6 +81,7 @@ export default function RecognizerDebug() {
   const total = step.segments ? step.segments.length : step.repeat;
   const nextSegment = step.segments?.[done];
   const shownRms = mic === "listening" ? rms : 0;
+  const aboveThreshold = shownRms >= RECOGNIZER_CONFIG.energyThreshold;
 
   function onEvent(e: FromWorker) {
     if ("stepId" in e && e.stepId !== stepIdRef.current) return; // late event of a step no longer shown
@@ -83,15 +94,15 @@ export default function RecognizerDebug() {
         break;
       case "hit":
         setDone(e.count);
-        setEvents((l) => [`hit ${e.stepId} → ${e.count}`, ...l].slice(0, 8));
+        setEvents((l) => [`${now()} bacaan ke-${e.count} terhitung (${e.stepId})`, ...l].slice(0, 8));
         break;
       case "segment":
         setDone(e.segmentIndex + 1);
-        setEvents((l) => [`penggalan ${e.segmentIndex + 1} ${e.stepId}`, ...l].slice(0, 8));
+        setEvents((l) => [`${now()} penggalan ke-${e.segmentIndex + 1} terbaca (${e.stepId})`, ...l].slice(0, 8));
         break;
       case "step-done":
         setStepDone(true);
-        setEvents((l) => [`selesai ${e.stepId}`, ...l].slice(0, 8));
+        setEvents((l) => [`${now()} langkah selesai (${e.stepId})`, ...l].slice(0, 8));
         break;
       case "error":
         setErrorCode(e.code);
@@ -148,8 +159,11 @@ export default function RecognizerDebug() {
 
   const busy = starting || mic === "listening" || mic === "downloading" || mic === "loading-model";
 
+  const selectClass = `w-full min-w-0 rounded border border-zinc-300 bg-white p-2 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 ${FOCUS}`;
+  const buttonClass = `min-h-11 flex-1 rounded px-4 py-2 font-medium disabled:opacity-50 sm:flex-none ${FOCUS}`;
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-6 font-sans">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-6 font-sans sm:min-h-0">
       <header>
         <h1 className="text-2xl font-semibold">Debug pengenal suara</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -158,42 +172,43 @@ export default function RecognizerDebug() {
       </header>
 
       <section className="flex flex-col gap-3 sm:flex-row">
-        <label className="flex flex-1 flex-col gap-1 text-sm">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
           Level
           <select
-            className="rounded border border-zinc-300 bg-white p-2 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
+            className={selectClass}
             value={levelId}
             disabled={starting}
             onChange={(e) => choose(Number(e.target.value), 0)}
           >
             {LEVELS.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.id}. {l.title}
+                {l.id}. {clip(l.title)}
               </option>
             ))}
           </select>
         </label>
-        <label className="flex flex-1 flex-col gap-1 text-sm">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
           Langkah
           <select
-            className="rounded border border-zinc-300 bg-white p-2 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
+            className={selectClass}
             value={stepIndex}
             disabled={starting}
             onChange={(e) => choose(levelId, Number(e.target.value))}
           >
             {level.steps.map((s, i) => (
               <option key={s.id} value={i}>
-                {i + 1}. {s.latin} ({s.segments ? `${s.segments.length} penggalan` : `${s.repeat}x`})
+                {i + 1}. {clip(s.latin)} ({s.segments ? `${s.segments.length} penggalan` : `${s.repeat}x`})
               </option>
             ))}
           </select>
         </label>
       </section>
 
-      <section className="flex gap-3">
+      {/* On phones the controls sit at the bottom, within thumb reach, and stay there while scrolling. */}
+      <section className="sticky bottom-0 order-last -mx-6 -mb-6 mt-auto flex gap-3 border-t border-zinc-200 bg-white/95 px-6 py-3 dark:border-zinc-800 dark:bg-zinc-950/95 sm:static sm:order-none sm:mx-0 sm:mb-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:dark:bg-transparent">
         <button
           type="button"
-          className="rounded bg-emerald-600 px-4 py-2 font-medium text-white disabled:opacity-50"
+          className={`${buttonClass} bg-emerald-700 text-white`}
           onClick={onStart}
           disabled={busy}
         >
@@ -201,7 +216,7 @@ export default function RecognizerDebug() {
         </button>
         <button
           type="button"
-          className="rounded bg-amber-500 px-4 py-2 font-medium text-white disabled:opacity-50"
+          className={`${buttonClass} bg-amber-400 text-zinc-950`}
           onClick={() => clientRef.current?.pause()}
           disabled={mic !== "listening"}
         >
@@ -209,7 +224,7 @@ export default function RecognizerDebug() {
         </button>
         <button
           type="button"
-          className="rounded bg-zinc-700 px-4 py-2 font-medium text-white disabled:opacity-50"
+          className={`${buttonClass} bg-zinc-700 text-white`}
           onClick={onStop}
           disabled={mic === "idle" && !starting}
         >
@@ -217,10 +232,10 @@ export default function RecognizerDebug() {
         </button>
       </section>
 
-      <section className="flex flex-col gap-2 rounded border border-zinc-200 p-4 dark:border-zinc-800">
-        <p>
+      <section className="flex flex-col gap-3 rounded border border-zinc-200 p-4 dark:border-zinc-800">
+        <p aria-live="polite">
           Status: <strong data-testid="mic-state">{STATE_LABEL[mic]}</strong>{" "}
-          <code className="text-xs text-zinc-500">({mic})</code>
+          <code className="text-xs text-zinc-600 dark:text-zinc-400">({mic})</code>
         </p>
         {mic === "downloading" && progress && (
           <p className="text-sm">
@@ -251,42 +266,56 @@ export default function RecognizerDebug() {
           </p>
         )}
 
-        <p className="text-3xl font-semibold tabular-nums">
-          {done} / {total} {stepDone && <span className="text-base text-emerald-600">selesai</span>}
+        <p className="text-5xl font-semibold tabular-nums" aria-live="polite" aria-atomic="true">
+          {done} / {total}{" "}
+          {stepDone && <span className="text-base text-emerald-700 dark:text-emerald-400">selesai</span>}
         </p>
         {step.segments && (
-          <p className="text-sm">
-            Penggalan berikutnya:{" "}
-            {nextSegment ? (
-              <span>
-                {done + 1}. <span dir="rtl">{nextSegment.arabic}</span> ({nextSegment.latin})
-              </span>
-            ) : (
-              "semua penggalan sudah terbaca"
+          <div className="flex flex-col gap-1">
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {nextSegment ? `Penggalan berikutnya (${done + 1} dari ${total})` : "Semua penggalan sudah terbaca."}
+            </p>
+            {nextSegment && (
+              <>
+                <p lang="ar" dir="rtl" className={`${arabicClassName} text-[36px] leading-[1.6]`}>
+                  {nextSegment.arabic}
+                </p>
+                <p className="text-sm italic">{nextSegment.latin}</p>
+              </>
             )}
-          </p>
+          </div>
         )}
 
-        <div>
-          <p className="text-xs text-zinc-500">Level mic (RMS {shownRms.toFixed(3)})</p>
-          <div className="relative h-3 w-full overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800">
+        <div className="flex flex-col gap-1">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+            Level mic: RMS {shownRms.toFixed(3)},{" "}
+            {mic !== "listening"
+              ? "mic tidak aktif"
+              : aboveThreshold
+                ? "di atas ambang (terdengar sebagai suara)"
+                : "di bawah ambang (dianggap hening)"}
+          </p>
+          <div className="relative h-4 w-full overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800">
             <div
               className="h-full bg-emerald-500 transition-[width] duration-100"
               style={{ width: `${Math.min(1, shownRms / RMS_FULL) * 100}%` }}
             />
             <div
-              className="absolute top-0 h-full w-px bg-red-500"
+              className="absolute top-0 h-full w-0.5 bg-zinc-950 dark:bg-white"
               style={{ left: `${(RECOGNIZER_CONFIG.energyThreshold / RMS_FULL) * 100}%` }}
-              title="Ambang energi"
+              aria-hidden="true"
             />
           </div>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+            Garis tegak = ambang energi {RECOGNIZER_CONFIG.energyThreshold}. Suara di bawah garis tidak diproses.
+          </p>
         </div>
       </section>
 
       <section className="text-sm">
         <h2 className="font-medium">Kejadian terakhir</h2>
         {events.length === 0 ? (
-          <p className="text-zinc-500">Belum ada.</p>
+          <p className="text-zinc-600 dark:text-zinc-400">Belum ada.</p>
         ) : (
           <ul className="list-inside list-disc font-mono text-xs">
             {events.map((ev, i) => (
