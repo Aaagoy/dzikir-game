@@ -1,0 +1,258 @@
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ApiResult } from "@/lib/api/client";
+import type { AuthValue } from "@/lib/firebase/auth-provider";
+import type { PlayerView } from "@/lib/game/player";
+import { EMPTY_STREAK } from "@/lib/game/streak";
+import type { MicState } from "@/lib/speech/engine-client";
+import type { FromWorker } from "@/lib/speech/protocol";
+
+// --- Fakes for everything outside the component: auth, Firestore, API, model cache, recognizer, router. ---
+
+type Listener = (s: MicState, e?: FromWorker) => void;
+
+const fake = vi.hoisted(() => {
+  const listeners = new Set<(s: string, e?: unknown) => void>();
+  const client = {
+    state: "idle",
+    starting: false,
+    unsupportedReason: null,
+    subscribe: (fn: (s: string, e?: unknown) => void) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    start: vi.fn(async () => {}),
+    pause: vi.fn(),
+    stop: vi.fn(),
+    dispose: vi.fn(),
+  };
+  return {
+    client,
+    listeners,
+    apiPost: vi.fn(),
+    isModelCached: vi.fn(async () => true),
+    push: vi.fn(),
+    auth: { uid: "guest-1", isGuest: true, ready: true, getIdToken: async () => "token-1" } as Record<string, unknown>,
+  };
+});
+
+vi.mock("@/lib/speech/engine-client", () => ({ createRecognizerClient: () => fake.client }));
+vi.mock("@/lib/speech/create-worker", () => ({ createRecognizerWorker: () => ({}) }));
+vi.mock("@/lib/speech/recorder", () => ({ createRecorder: () => ({}) }));
+vi.mock("@/lib/speech/support", () => ({ checkSupport: async () => ({ ok: true }) }));
+vi.mock("@/lib/speech/model-cache", () => ({ isModelCached: fake.isModelCached }));
+vi.mock("@/lib/api/client", () => ({ apiPost: fake.apiPost }));
+vi.mock("@/lib/firebase/auth-provider", () => ({ useAuth: () => fake.auth }));
+vi.mock("@/lib/firebase/use-player", () => ({
+  usePlayer: () => ({
+    player: { completedIds: [], streak: EMPTY_STREAK, totalReadings: 0, isGuest: true } satisfies PlayerView,
+    loading: false,
+  }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: fake.push }) }));
+// No finish delay in tests: the reduced-motion path completes at once.
+vi.mock("motion/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("motion/react")>()),
+  useReducedMotion: () => true,
+}));
+
+import { PlayScreen } from "./play-screen";
+
+beforeAll(() => {
+  const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
+  if (typeof proto.showModal !== "function") {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+  }
+  if (typeof proto.close !== "function") {
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    };
+  }
+});
+
+const RUN_ID = "3f2b8c1e-0000-4000-8000-000000000001";
+const RESULT = {
+  streak: { current: 1, best: 1, lastActiveDate: "2026-12-13", since: "2026-12-13" },
+  totalReadings: 33,
+  nextLevelUnlocked: true,
+};
+const COMPLETE_OK: ApiResult<unknown> = { ok: true, data: RESULT };
+
+const counterText = () => screen.getByTestId("counter-visual").textContent;
+
+/** Sends a recognizer state change and/or worker event to the page, as the real client would. */
+function emit(state: MicState, event?: FromWorker) {
+  act(() => {
+    for (const fn of fake.listeners) (fn as Listener)(state, event);
+  });
+}
+
+function routeApi(handlers: { start?: ApiResult<unknown>; complete?: ApiResult<unknown>[] }) {
+  const completes = [...(handlers.complete ?? [COMPLETE_OK])];
+  fake.apiPost.mockImplementation(async (path: string) => {
+    if (path === "/api/runs") return handlers.start ?? { ok: true, data: { runId: RUN_ID } };
+    return completes.shift() ?? COMPLETE_OK;
+  });
+}
+
+async function startLevel(levelId: number) {
+  const user = userEvent.setup();
+  render(<PlayScreen levelId={levelId} />);
+  await user.click(screen.getByRole("button", { name: "Mulai" }));
+  await waitFor(() => expect(fake.client.start).toHaveBeenCalled());
+  emit("listening");
+  return user;
+}
+
+beforeEach(() => {
+  fake.listeners.clear();
+  fake.client.start.mockClear();
+  fake.client.pause.mockClear();
+  fake.client.stop.mockClear();
+  fake.client.dispose.mockClear();
+  fake.apiPost.mockReset();
+  fake.isModelCached.mockReset();
+  fake.isModelCached.mockResolvedValue(true);
+  fake.push.mockClear();
+  fake.auth = { uid: "guest-1", isGuest: true, ready: true, getIdToken: async () => "token-1" } satisfies AuthValue;
+  routeApi({});
+});
+
+afterEach(cleanup);
+
+describe("PlayScreen", () => {
+  it("starts a run on the server, then the recognizer at step 0", async () => {
+    await startLevel(1);
+    expect(fake.apiPost).toHaveBeenCalledWith("/api/runs", { levelId: 1 }, "token-1");
+    expect(fake.client.start).toHaveBeenCalledWith(1, 0, 0);
+  });
+
+  it("asks before downloading the model, and starts only after the player agrees", async () => {
+    fake.isModelCached.mockResolvedValue(false);
+    const user = userEvent.setup();
+    render(<PlayScreen levelId={1} />);
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    const confirm = await screen.findByRole("button", { name: "Unduh 69 MB" });
+    expect(fake.apiPost).not.toHaveBeenCalled();
+    await user.click(confirm);
+    await waitFor(() => expect(fake.client.start).toHaveBeenCalledWith(1, 0, 0));
+    expect(fake.apiPost).toHaveBeenCalledWith("/api/runs", { levelId: 1 }, "token-1");
+  });
+
+  it("counts hits of the current step and vibrates 15 ms for each", async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+    await startLevel(1);
+    emit("listening", { type: "hit", stepId: "lv1-tasbih", count: 1 });
+    emit("listening", { type: "hit", stepId: "lv1-tasbih", count: 2 });
+    expect(counterText()).toContain("2 dari 33 bacaan");
+    expect(vibrate).toHaveBeenCalledTimes(2);
+    expect(vibrate).toHaveBeenCalledWith(15);
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
+  });
+
+  it("restarts the recognizer at the next step with 0 done when a step finishes", async () => {
+    await startLevel(3);
+    emit("listening", { type: "hit", stepId: "lv3-takbir", count: 33 });
+    emit("listening", { type: "step-done", stepId: "lv3-takbir" });
+    await waitFor(() => expect(fake.client.start).toHaveBeenLastCalledWith(3, 1, 0));
+    expect(screen.getByText("Bagian 2 dari 2")).toBeTruthy();
+    // Progress covers the whole level: 33 takbir + 0 of the tahlil, out of 34.
+    const bar = screen.getByRole("progressbar");
+    expect(bar.getAttribute("aria-valuenow")).toBe("33");
+    expect(bar.getAttribute("aria-valuemax")).toBe("34");
+  });
+
+  it("on the last step: stops the mic, completes the run, then shows the funfact", async () => {
+    await startLevel(1);
+    emit("listening", { type: "hit", stepId: "lv1-tasbih", count: 33 });
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await waitFor(() => expect(fake.apiPost).toHaveBeenCalledWith(`/api/runs/${RUN_ID}/complete`, {}, "token-1"));
+    expect(fake.client.stop).toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Level berikutnya/ })).toBeTruthy();
+    expect(screen.queryByText(/Tiga level percobaan/)).toBeNull();
+  });
+
+  it("goes to the next level from the funfact card", async () => {
+    const user = await startLevel(1);
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await user.click(await screen.findByRole("button", { name: /Level berikutnya/ }));
+    expect(fake.push).toHaveBeenCalledWith("/main/2");
+  });
+
+  it("follows the Lv 3 funfact with the trial gate for a guest", async () => {
+    routeApi({ complete: [{ ok: true, data: { ...RESULT, nextLevelUnlocked: false } }] });
+    await startLevel(3);
+    emit("listening", { type: "step-done", stepId: "lv3-takbir" });
+    await waitFor(() => expect(fake.client.start).toHaveBeenLastCalledWith(3, 1, 0));
+    emit("listening", { type: "step-done", stepId: "lv3-tahlil" });
+    expect(await screen.findByText("Tiga level percobaan sudah selesai")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Level berikutnya/ })).toBeNull();
+  });
+
+  it("offers 'Coba kirim lagi' after a network failure and resends with the same runId", async () => {
+    routeApi({ complete: [{ ok: false, error: { code: "NETWORK", message: "" } }, COMPLETE_OK] });
+    const user = await startLevel(1);
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await user.click(await screen.findByRole("button", { name: "Coba kirim lagi" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" })).toBeTruthy();
+    const completes = fake.apiPost.mock.calls.filter(([path]) => path !== "/api/runs");
+    expect(completes.map(([path]) => path)).toEqual([`/api/runs/${RUN_ID}/complete`, `/api/runs/${RUN_ID}/complete`]);
+    expect(fake.apiPost.mock.calls.filter(([path]) => path === "/api/runs")).toHaveLength(1);
+  });
+
+  it("explains TOO_FAST and lets the player start over", async () => {
+    routeApi({ complete: [{ ok: false, error: { code: "TOO_FAST", message: "" } }] });
+    const user = await startLevel(1);
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    expect(await screen.findByText("Bacaanmu terlalu cepat untuk dihitung. Coba ulangi dengan tenang.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Ulangi" }));
+    expect(screen.getByRole("button", { name: "Mulai" })).toBeTruthy();
+    expect(counterText()).toContain("0 dari 33 bacaan");
+  });
+
+  it("explains RUN_NOT_FOUND and starts a new run from 'Mulai lagi'", async () => {
+    routeApi({ complete: [{ ok: false, error: { code: "RUN_NOT_FOUND", message: "" } }] });
+    const user = await startLevel(1);
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    expect(await screen.findByText("Sesi level ini sudah tidak berlaku. Mulai lagi, ya.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mulai lagi" }));
+    await waitFor(() => expect(fake.apiPost.mock.calls.filter(([path]) => path === "/api/runs")).toHaveLength(2));
+  });
+
+  it("pauses the mic and resumes from the count so far", async () => {
+    const user = await startLevel(1);
+    emit("listening", { type: "hit", stepId: "lv1-tasbih", count: 5 });
+    await user.click(screen.getByRole("button", { name: "Jeda" }));
+    expect(fake.client.pause).toHaveBeenCalled();
+    emit("paused");
+    await user.click(screen.getByRole("button", { name: "Lanjut" }));
+    await waitFor(() => expect(fake.client.start).toHaveBeenLastCalledWith(1, 0, 5));
+  });
+
+  it("shows the trial gate to a guest on Lv 4 without calling the API", () => {
+    render(<PlayScreen levelId={4} />);
+    expect(screen.getByText("Level ini untuk pemain terdaftar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mulai" })).toBeNull();
+    expect(fake.apiPost).not.toHaveBeenCalled();
+  });
+
+  it("shows the trial gate when the server refuses the start with TRIAL_LIMIT", async () => {
+    routeApi({ start: { ok: false, error: { code: "TRIAL_LIMIT", message: "" } } });
+    const user = userEvent.setup();
+    render(<PlayScreen levelId={2} />);
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    expect(await screen.findByText("Level ini untuk pemain terdaftar")).toBeTruthy();
+    expect(fake.client.start).not.toHaveBeenCalled();
+  });
+
+  it("disposes the recognizer when the player leaves", async () => {
+    await startLevel(1);
+    cleanup();
+    expect(fake.client.dispose).toHaveBeenCalled();
+  });
+});

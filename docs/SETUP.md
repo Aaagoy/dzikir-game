@@ -138,9 +138,20 @@ Pengembangan lokal:
 
 ```
 npm run emulators      # terminal 1 (firebase emulators:start --project demo-jariyah)
-npm run dev            # terminal 2, dengan NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
+npm run dev            # terminal 2, dengan env emulator di bawah
 npm run test:emu       # tes rules dan API: menjalankan emulator lalu vitest project "emu"
 ```
+
+Env untuk terminal 2 (jangan ditulis ke `.env.local` kalau file itu juga berisi kredensial asli):
+
+```
+NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true   # browser -> emulator
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8085    # Route Handler (firebase-admin) -> emulator Firestore
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 # Route Handler memverifikasi ID token dari emulator Auth
+GCLOUD_PROJECT=demo-jariyah
+```
+
+Tanpa tiga variabel terakhir, `POST /api/runs` mencari kredensial asli dan gagal. Langkah main lokal ada di README.
 
 `npm test` hanya menjalankan tes unit dan DOM (tanpa emulator).
 

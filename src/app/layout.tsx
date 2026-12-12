@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Scheherazade_New, Silkscreen } from "next/font/google";
+import { AuthProvider } from "@/lib/firebase/auth-provider";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme/boot-script";
 import { ThemeProvider } from "@/lib/theme/theme-provider";
 import "./globals.css";
@@ -40,7 +41,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col font-sans">
-        <ThemeProvider>{children}</ThemeProvider>
+        {/* AuthProvider signs a first visitor in as a guest in the background; no page waits for it to render. */}
+        <ThemeProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jariyah
 
-## Getting Started
+Game web dzikir dengan suara. Pemain membaca dzikir, pengenal suara di browser menghitung bacaan, pesawat maju, dan
+setelah target tercapai muncul faedah dzikir itu beserta dalilnya dari arsip Majelis Tarjih Muhammadiyah. Gratis,
+tanpa iklan, untuk siapa saja. Suara pemain tidak pernah keluar dari perangkatnya.
 
-First, run the development server:
+Dokumen: [AGENTS.md](AGENTS.md) (mulai di sini), [docs/PRD.md](docs/PRD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+[docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md), [docs/SETUP.md](docs/SETUP.md) (persiapan lengkap).
+
+## Main di komputer sendiri (dengan emulator Firebase)
+
+Prasyarat: Node.js (lihat SETUP), Java 21 di `PATH` untuk emulator, lalu `npm install` sekali.
+Tidak perlu akun Firebase: emulator memakai project `demo-jariyah`.
+
+Terminal 1, emulator Auth + Firestore (auth 9099, firestore 8085, UI http://localhost:4000):
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run emulators
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Terminal 2, server pengembangan (otomatis mengunduh model suara ±66 MB sekali ke `public/models/`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true \
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 \
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+GCLOUD_PROJECT=demo-jariyah \
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Variabel `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` menyambungkan browser ke emulator. Tiga variabel lainnya menyambungkan
+Route Handler (`/api/runs`) ke emulator yang sama; tanpa itu server mencari kredensial asli. Di PowerShell, set dulu
+dengan `$env:NAMA = "nilai"` untuk masing-masing variabel, lalu jalankan `npm run dev`.
 
-## Learn More
+Lalu buka http://localhost:3000:
 
-To learn more about Next.js, take a look at the following resources:
+1. Beranda → **Main sekarang**. Kamu otomatis masuk sebagai tamu.
+2. Di peta level, Lv 1 terbuka. Lv 4 ke atas bergembok untuk tamu.
+3. Buka Lv 1 → **Mulai** → setujui unduhan pengenal suara → izinkan mikrofon → baca "Subhanallah" 33 kali.
+4. Setelah selesai muncul kartu funfact. Lv 1–3 bisa dimainkan tamu; setelah Lv 3 muncul ajakan mendaftar.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Mikrofon hanya bisa dipakai di `localhost` atau HTTPS. Emulator mendengarkan di `127.0.0.1`, jadi alur di atas
+hanya untuk browser di komputer yang sama.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Perintah
 
-## Deploy on Vercel
+```
+npm run dev         # server pengembangan
+npm run emulators   # emulator Firebase Auth + Firestore
+npm run lint
+npm test            # tes unit dan DOM
+npm run test:emu    # tes rules dan API di emulator
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Lisensi model
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Model pengenal suara Tilawa berlisensi NPL-1.2 (non-komersial). Situs ini harus tetap gratis, tanpa iklan dan fitur
+berbayar.

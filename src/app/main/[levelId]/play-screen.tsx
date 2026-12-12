@@ -1,0 +1,474 @@
+"use client";
+
+import { Pause, Play, RotateCcw } from "lucide-react";
+import { useReducedMotion } from "motion/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { getLevel, levelTotalReadings } from "@/content/levels";
+import type { Level, LevelStep } from "@/content/types";
+import { Counter } from "@/components/game/counter";
+import { DzikirDisplay } from "@/components/game/dzikir-display";
+import { FunfactCard } from "@/components/game/funfact-card";
+import { HUD } from "@/components/game/hud";
+import { MicIndicator } from "@/components/game/mic-indicator";
+import { ModelDownloadDialog } from "@/components/game/model-download-dialog";
+import { ProgressTrack } from "@/components/game/progress-track";
+import { SkyDecor } from "@/components/game/sky-decor";
+import { TrialGate } from "@/components/game/trial-gate";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Toast } from "@/components/ui/toast";
+import { apiPost, type ApiResult } from "@/lib/api/client";
+import { useAuth } from "@/lib/firebase/auth-provider";
+import { usePlayer } from "@/lib/firebase/use-player";
+import { initialPlayState, playReducer, type CompleteResult, type PlayState } from "@/lib/game/play-machine";
+import { displayStreak } from "@/lib/game/streak";
+import { TRIAL_MAX_LEVEL } from "@/lib/game/unlock";
+import { MODEL_URL } from "@/lib/speech/config";
+import { createRecognizerWorker } from "@/lib/speech/create-worker";
+import { createRecognizerClient, type MicState, type RecognizerClient } from "@/lib/speech/engine-client";
+import { isModelCached } from "@/lib/speech/model-cache";
+import type { FromWorker } from "@/lib/speech/protocol";
+import { createRecorder } from "@/lib/speech/recorder";
+import { checkSupport, type UnsupportedReason } from "@/lib/speech/support";
+import { toWibDate } from "@/lib/time/wib";
+
+/** Download size shown before the first start (the int8 model is ~66 MB; rounded up for the prompt). */
+const MODEL_SIZE_MB = 69;
+/** The plane reaches the finish before the funfact card rises (DESIGN-SYSTEM §8). */
+const FINISH_MS = 600;
+const VIBRATE_MS = 15;
+
+/** Mic states in which the mic is on, or about to be: the player can pause. */
+const MIC_RUNNING: readonly MicState[] = ["downloading", "loading-model", "listening"];
+
+type WorkerErrorCode = Extract<FromWorker, { type: "error" }>["code"];
+
+const WORKER_ERROR_TEXT: Record<WorkerErrorCode, string> = {
+  "model-download": "Pengenal suara gagal diunduh. Periksa koneksi internet, lalu tekan Lanjut.",
+  "model-load": "Pengenal suara gagal dimuat di browser ini. Coba muat ulang halaman.",
+  internal: "Pengenal suara mengalami gangguan. Tekan Lanjut untuk mencoba lagi.",
+};
+
+const UNSUPPORTED_TEXT: Record<UnsupportedReason, string> = {
+  insecure: "Mikrofon hanya bisa dipakai lewat koneksi aman (HTTPS). Buka situs ini lewat alamat https://.",
+  "no-simd": "Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.",
+  "no-worklet": "Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.",
+  "no-mic": "Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.",
+};
+
+const MIC_DENIED_TEXT =
+  "Mikrofon tidak diizinkan. Di komputer, klik ikon gembok di sebelah kiri alamat situs dan izinkan Mikrofon. Di Android, buka menu Chrome, Setelan, Setelan situs, Mikrofon. Lalu muat ulang halaman ini.";
+
+const START_ERROR_TEXT: Record<string, string> = {
+  NETWORK: "Tidak ada koneksi. Periksa internet, lalu coba lagi.",
+  UNAUTHENTICATED: "Sesi tamu belum siap. Muat ulang halaman, lalu coba lagi.",
+};
+const START_ERROR_FALLBACK = "Terjadi gangguan saat memulai level. Coba lagi.";
+
+const COMPLETE_ERROR_TEXT: Record<string, string> = {
+  TOO_FAST: "Bacaanmu terlalu cepat untuk dihitung. Coba ulangi dengan tenang.",
+  RUN_NOT_FOUND: "Sesi level ini sudah tidak berlaku. Mulai lagi, ya.",
+  NETWORK: "Hasilmu belum terkirim karena tidak ada koneksi. Periksa internet, lalu kirim lagi.",
+};
+const COMPLETE_ERROR_FALLBACK = "Terjadi gangguan saat menyimpan hasil. Coba ulangi level ini.";
+
+const stepUnits = (step: LevelStep) => (step.segments ? step.segments.length : step.repeat);
+
+/** Readings done across the whole level: every finished step plus the current one. */
+function readingsDone(level: Level, state: PlayState): number {
+  if (state.phase === "finishing" || state.phase === "done") return levelTotalReadings(level);
+  return level.steps.slice(0, state.stepIndex).reduce((sum, s) => sum + stepUnits(s), 0) + state.done;
+}
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function vibrate() {
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(VIBRATE_MS);
+}
+
+/**
+ * The play screen of one level. The reducer (play-machine) owns the game state; this component turns its phase
+ * changes into recognizer and API calls: playing -> client.start, a new step -> client.start(step, 0),
+ * finishing -> client.stop then POST complete. Only "a reading was recognised" events reach it from the worker.
+ */
+export function PlayScreen({ levelId }: { levelId: number }) {
+  const level = getLevel(levelId);
+  if (!level) throw new Error(`Unknown level ${levelId}`);
+  return <PlayLevel level={level} />;
+}
+
+function PlayLevel({ level }: { level: Level }) {
+  const router = useRouter();
+  const { ready, isGuest, getIdToken } = useAuth();
+  const { player } = usePlayer();
+  const reduceMotion = useReducedMotion();
+  const [state, dispatch] = useReducer(playReducer, level, initialPlayState);
+  const [mic, setMic] = useState<MicState>("idle");
+  const [micStarting, setMicStarting] = useState(false);
+  const [rms, setRms] = useState(0);
+  const [download, setDownload] = useState<{ loaded: number; total: number } | undefined>(undefined);
+  const [workerError, setWorkerError] = useState<WorkerErrorCode | null>(null);
+  const [unsupported, setUnsupported] = useState<UnsupportedReason | null>(null);
+  const [askDownload, setAskDownload] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const clientRef = useRef<RecognizerClient | null>(null);
+  // Latest state for callbacks that outlive a render (worker events, effects keyed on phase only).
+  const live = useRef({ stepId: state.stepId, done: state.done, reduceMotion });
+
+  useEffect(() => {
+    live.current = { stepId: state.stepId, done: state.done, reduceMotion };
+  });
+
+  const getClient = useCallback((): RecognizerClient => {
+    if (!clientRef.current) {
+      const c = createRecognizerClient({
+        workerFactory: createRecognizerWorker,
+        recorder: createRecorder(),
+        support: checkSupport,
+      });
+      c.subscribe((s, e) => {
+        setMic(s);
+        setMicStarting(c.starting);
+        setUnsupported(c.unsupportedReason);
+        if (s === "listening") setWorkerError(null);
+        if (!e) return;
+        switch (e.type) {
+          case "progress":
+            setDownload({ loaded: e.loaded, total: e.total });
+            break;
+          case "level":
+            setRms(e.rms);
+            break;
+          case "hit":
+          case "segment":
+            if (e.stepId === live.current.stepId) vibrate();
+            dispatch(e);
+            break;
+          case "step-done":
+            dispatch(e);
+            break;
+          case "error":
+            setWorkerError(e.code);
+            break;
+        }
+      });
+      clientRef.current = c;
+    }
+    return clientRef.current;
+  }, []);
+
+  // One recognizer per page: mic off and worker gone when the player leaves.
+  useEffect(() => {
+    return () => {
+      clientRef.current?.dispose();
+      clientRef.current = null;
+    };
+  }, []);
+
+  const post = useCallback(
+    async <T,>(path: string, body: unknown): Promise<ApiResult<T>> => {
+      let token: string;
+      try {
+        token = await getIdToken();
+      } catch {
+        return { ok: false, error: { code: "NETWORK", message: "" } };
+      }
+      return apiPost<T>(path, body, token);
+    },
+    [getIdToken],
+  );
+
+  // Playing (after the run starts, on resume, or on a new step): the mic listens for the current step.
+  useEffect(() => {
+    if (state.phase !== "playing") return;
+    void getClient().start(level.id, state.stepIndex, live.current.done);
+  }, [state.phase, state.stepIndex, level.id, getClient]);
+
+  // Finishing: mic off, then the server checks and records the run. Runs again on "Coba kirim lagi".
+  useEffect(() => {
+    if (state.phase !== "finishing" || !state.runId) return;
+    const runId = state.runId;
+    clientRef.current?.stop();
+    let cancelled = false;
+    void (async () => {
+      const [result] = await Promise.all([
+        post<CompleteResult>(`/api/runs/${runId}/complete`, {}),
+        delay(live.current.reduceMotion ? 0 : FINISH_MS),
+      ]);
+      if (cancelled) return;
+      dispatch(result.ok ? { type: "complete-ok", result: result.data } : { type: "complete-failed", code: result.error.code });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.phase, state.runId, post]);
+
+  const beginRun = useCallback(async () => {
+    dispatch({ type: "start" });
+    const result = await post<{ runId: string }>("/api/runs", { levelId: level.id });
+    dispatch(result.ok ? { type: "run-started", runId: result.data.runId } : { type: "run-failed", code: result.error.code });
+  }, [level.id, post]);
+
+  async function onStart() {
+    setPreparing(true);
+    const cached = await isModelCached(MODEL_URL);
+    setPreparing(false);
+    if (!cached) {
+      setAskDownload(true);
+      return;
+    }
+    void beginRun();
+  }
+
+  function onConfirmDownload() {
+    setAskDownload(false);
+    void beginRun();
+  }
+
+  function onPause() {
+    clientRef.current?.pause();
+    dispatch({ type: "pause" });
+  }
+
+  function onResume() {
+    if (state.phase === "paused") dispatch({ type: "resume" }); // the playing effect starts the mic
+    else void getClient().start(level.id, state.stepIndex, state.done); // the mic went off on its own
+  }
+
+  function onRestart() {
+    dispatch({ type: "retry" });
+    void beginRun();
+  }
+
+  const streak = player ? displayStreak(player.streak, toWibDate(new Date())) : undefined;
+  const header = <HUD title={`Lv ${level.id} · ${level.title}`} backHref="/main" streak={streak} />;
+
+  if (level.id > TRIAL_MAX_LEVEL && (!ready || isGuest)) {
+    return (
+      <Frame header={header}>
+        {ready ? (
+          <TrialGate variant="locked" />
+        ) : (
+          <p role="status" className="text-center text-base text-ink-muted">
+            Memuat…
+          </p>
+        )}
+      </Frame>
+    );
+  }
+
+  if (state.phase === "blocked") {
+    return (
+      <Frame header={header}>
+        {state.errorCode === "TRIAL_LIMIT" ? (
+          <TrialGate variant="locked" />
+        ) : (
+          <Card className="flex flex-col gap-4">
+            <p className="text-base">Level ini belum terbuka. Selesaikan level sebelumnya dulu.</p>
+            <Link href="/main" className={buttonClasses("primary")}>
+              Ke peta level
+            </Link>
+          </Card>
+        )}
+      </Frame>
+    );
+  }
+
+  const step = level.steps[state.stepIndex];
+  const stepTotal = stepUnits(step);
+  const finished = state.phase === "finishing" || state.phase === "done";
+  const multiStep = level.steps.length > 1;
+  const stepLabel = multiStep ? `Bagian ${state.stepIndex + 1} dari ${level.steps.length}` : undefined;
+  const active = state.phase === "playing" || state.phase === "paused";
+  const micRunning = state.phase === "playing" && (micStarting || MIC_RUNNING.includes(mic));
+
+  return (
+    <Frame header={header}>
+      <div className="pt-[6dvh]">
+        <ProgressTrack index={readingsDone(level, state)} total={levelTotalReadings(level)} />
+      </div>
+
+      {state.phase === "done" && state.result ? (
+        <Finished
+          level={level}
+          result={state.result}
+          trialEnded={isGuest && level.id === TRIAL_MAX_LEVEL}
+          onNext={() => router.push(`/main/${level.id + 1}`)}
+          onRetry={() => dispatch({ type: "retry" })}
+        />
+      ) : (
+        <>
+          {/* The reading sits in the middle of the free space; the controls stay at the bottom, within thumb reach. */}
+          <div className="flex flex-1 flex-col justify-center gap-6">
+            <DzikirDisplay step={step} done={finished ? stepTotal : state.done} stepLabel={stepLabel} />
+            <Counter done={finished ? stepTotal : state.done} total={stepTotal} finished={finished} />
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {state.phase === "failed" && (
+              <FailedPanel
+                state={state}
+                onRetrySend={() => dispatch({ type: "complete-retry" })}
+                onReset={() => dispatch({ type: "retry" })}
+                onRestart={onRestart}
+              />
+            )}
+
+            {active && <MicProblem mic={mic} unsupported={unsupported} workerError={workerError} />}
+
+            {(state.phase === "ready" || state.phase === "starting") && (
+              <Button
+                variant="primary"
+                className="w-full"
+                onClick={onStart}
+                loading={preparing || state.phase === "starting"}
+                disabled={!ready}
+              >
+                <Play aria-hidden="true" className="size-5" />
+                Mulai
+              </Button>
+            )}
+
+            {active && (
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <MicIndicator state={state.phase === "paused" && mic === "idle" ? "paused" : mic} rms={rms} progress={download} />
+                {micRunning ? (
+                  <Button variant="secondary" onClick={onPause}>
+                    <Pause aria-hidden="true" className="size-5" />
+                    Jeda
+                  </Button>
+                ) : (
+                  <Button variant="primary" onClick={onResume} loading={micStarting}>
+                    <Play aria-hidden="true" className="size-5" />
+                    Lanjut
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {state.phase === "finishing" && (
+              <p role="status" className="text-center text-sm font-semibold text-ink">
+                Menyimpan hasil…
+              </p>
+            )}
+          </div>
+        </>
+      )}
+
+      <ModelDownloadDialog
+        open={askDownload}
+        sizeMb={MODEL_SIZE_MB}
+        onConfirm={onConfirmDownload}
+        onCancel={() => setAskDownload(false)}
+      />
+    </Frame>
+  );
+}
+
+/** Centre column (max 480 px on desktop, DESIGN-SYSTEM §1) over the theme's sky decoration. */
+function Frame({ header, children }: { header: ReactNode; children: ReactNode }) {
+  return (
+    <main className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
+      <SkyDecor />
+      <div className="relative flex flex-1 flex-col">
+        {header}
+        <div className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-8">{children}</div>
+      </div>
+    </main>
+  );
+}
+
+function Finished({
+  level,
+  result,
+  trialEnded,
+  onNext,
+  onRetry,
+}: {
+  level: Level;
+  result: CompleteResult;
+  trialEnded: boolean;
+  onNext(): void;
+  onRetry(): void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const hasNext = result.nextLevelUnlocked && getLevel(level.id + 1) !== undefined;
+
+  useEffect(() => {
+    ref.current?.focus(); // the card replaces the controls the player was on
+  }, []);
+
+  return (
+    <div ref={ref} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+      <FunfactCard level={level} onNext={hasNext ? onNext : undefined} onRetry={onRetry} trialEnded={trialEnded} />
+      {trialEnded && <TrialGate variant="after-level-3" />}
+    </div>
+  );
+}
+
+function FailedPanel({
+  state,
+  onRetrySend,
+  onReset,
+  onRestart,
+}: {
+  state: PlayState;
+  onRetrySend(): void;
+  onReset(): void;
+  onRestart(): void;
+}) {
+  const code = state.errorCode ?? "";
+  if (state.runId === null) {
+    // POST /api/runs failed: nothing started on the server yet.
+    return (
+      <>
+        <Toast kind="error">{START_ERROR_TEXT[code] ?? START_ERROR_FALLBACK}</Toast>
+        <Button variant="primary" className="w-full" onClick={onRestart}>
+          <RotateCcw aria-hidden="true" className="size-5" />
+          Coba lagi
+        </Button>
+      </>
+    );
+  }
+  return (
+    <>
+      <Toast kind="error">{COMPLETE_ERROR_TEXT[code] ?? COMPLETE_ERROR_FALLBACK}</Toast>
+      {code === "NETWORK" ? (
+        <Button variant="primary" className="w-full" onClick={onRetrySend}>
+          Coba kirim lagi
+        </Button>
+      ) : code === "RUN_NOT_FOUND" ? (
+        <Button variant="primary" className="w-full" onClick={onRestart}>
+          <RotateCcw aria-hidden="true" className="size-5" />
+          Mulai lagi
+        </Button>
+      ) : (
+        <Button variant="primary" className="w-full" onClick={onReset}>
+          <RotateCcw aria-hidden="true" className="size-5" />
+          Ulangi
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** Why the mic is off and what to do, in words (the indicator only names the state). */
+function MicProblem({
+  mic,
+  unsupported,
+  workerError,
+}: {
+  mic: MicState;
+  unsupported: UnsupportedReason | null;
+  workerError: WorkerErrorCode | null;
+}) {
+  if (mic === "denied") return <Toast kind="error">{MIC_DENIED_TEXT}</Toast>;
+  if (mic === "mic-lost") return <Toast kind="error">Mikrofon terputus. Sambungkan lagi, lalu tekan Lanjut.</Toast>;
+  if (mic === "unsupported") return <Toast kind="error">{UNSUPPORTED_TEXT[unsupported ?? "no-simd"]}</Toast>;
+  if (mic === "error") {
+    return <Toast kind="error">{workerError ? WORKER_ERROR_TEXT[workerError] : WORKER_ERROR_TEXT.internal}</Toast>;
+  }
+  return null;
+}

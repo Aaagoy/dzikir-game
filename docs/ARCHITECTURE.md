@@ -55,14 +55,19 @@ Prinsip:
 ```
 src/
   app/
-    page.tsx                        Beranda
+    page.tsx                        Beranda (statis: tidak menunggu model atau Firebase)
+    layout.tsx                      Font, boot script tema, ThemeProvider + AuthProvider (login tamu otomatis)
     dev/recognizer/page.tsx         Halaman debug pengenal suara (404 di produksi)
-    main/page.tsx                   Peta level
-    main/[levelId]/page.tsx         Layar main
+    dev/components/page.tsx         Etalase komponen game per tema (404 di produksi)
+    main/page.tsx                   Peta level (merender main/map-screen.tsx)
+    main/map-screen.tsx             Client: HUD + streak, LevelMap, pesan streak hampir putus, funfact dalam <dialog>
+    main/[levelId]/page.tsx         Layar main: generateStaticParams 1–20, id lain notFound(); params dibaca di <Suspense>
+    main/[levelId]/play-screen.tsx  Client: useReducer(playReducer) + satu RecognizerClient; fase reducer -> start/stop
+                                    pengenal suara dan POST /api/runs, /api/runs/{runId}/complete
     leaderboard/page.tsx
     profil/page.tsx
     masuk/page.tsx                  Masuk (juga dipakai untuk merge)
-    daftar/page.tsx                 Daftar (upgrade tamu)
+    daftar/page.tsx                 Daftar (upgrade tamu; sementara halaman "segera hadir" sampai Rencana 3)
     tentang/page.tsx                Tentang & sumber dalil
     privasi/page.tsx
     api/
@@ -82,9 +87,16 @@ src/
   lib/
     firebase/client.ts              Inisialisasi SDK klien
     firebase/admin.ts               Inisialisasi firebase-admin (server saja)
+    firebase/auth-provider.tsx      Login anonim otomatis, useAuth()
+    firebase/use-player.ts          usePlayer(): onSnapshot users/{uid} (hanya baca)
     api/auth.ts                     verifyRequest(): ambil & verifikasi ID token
+    api/client.ts                   apiPost(): POST ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
     api/errors.ts                   Bentuk error API seragam
     game/streak.ts                  Fungsi murni: hitung streak
+    game/play-machine.ts            Reducer murni layar main
+    game/level-nodes.ts             Status tiap level di peta
+    game/level-id.ts                parseLevelId(): segmen URL -> id level 1–20 atau null
+    game/player.ts                  Dokumen users/{uid} -> PlayerView
     game/unlock.ts                  Level mana yang terbuka
     game/run-validation.ts          Cek durasi wajar
     game/cooldown.ts                Batas 7 hari

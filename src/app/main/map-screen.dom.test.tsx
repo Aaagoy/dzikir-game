@@ -1,0 +1,101 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlayerView } from "@/lib/game/player";
+import { EMPTY_STREAK } from "@/lib/game/streak";
+
+const fake = vi.hoisted(() => ({
+  auth: { uid: "guest-1" as string | null, isGuest: true, ready: true, getIdToken: async () => "t" },
+  player: { player: null as unknown, loading: false },
+}));
+
+vi.mock("@/lib/firebase/auth-provider", () => ({ useAuth: () => fake.auth }));
+vi.mock("@/lib/firebase/use-player", () => ({ usePlayer: () => fake.player }));
+
+import { MapScreen } from "./map-screen";
+
+beforeAll(() => {
+  const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
+  if (typeof proto.showModal !== "function") {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+  }
+});
+
+const guest = (over: Partial<PlayerView>): PlayerView => ({
+  completedIds: [],
+  streak: EMPTY_STREAK,
+  totalReadings: 0,
+  isGuest: true,
+  ...over,
+});
+
+beforeEach(() => {
+  // 2026-12-13 10.00 WIB
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-13T03:00:00Z"));
+  fake.auth = { uid: "guest-1", isGuest: true, ready: true, getIdToken: async () => "t" };
+  fake.player = { player: guest({}), loading: false };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("MapScreen", () => {
+  it("shows a loading state until auth and the player doc are ready", () => {
+    fake.auth = { ...fake.auth, ready: false };
+    fake.player = { player: null, loading: true };
+    render(<MapScreen />);
+    expect(screen.getByRole("status").textContent).toBe("Memuat peta level…");
+    expect(screen.queryByRole("link", { name: /^Lv 1 ·/ })).toBeNull();
+  });
+
+  it("opens Lv 1 for a brand-new guest with streak 0", () => {
+    render(<MapScreen />);
+    expect(screen.getByRole("link", { name: /^Lv 1 ·/ }).getAttribute("href")).toBe("/main/1");
+    expect(screen.getByText("Streak 0 hari")).toBeTruthy();
+    expect(screen.queryByText(/supaya streak/)).toBeNull();
+  });
+
+  it("nudges gently when yesterday's streak is not yet kept today", () => {
+    fake.player = {
+      player: guest({ completedIds: [1], streak: { current: 4, best: 4, lastActiveDate: "2026-12-12", since: "2026-12-09" } }),
+      loading: false,
+    };
+    render(<MapScreen />);
+    expect(screen.getByText("Main satu level hari ini supaya streak 4 hari kamu tidak putus.")).toBeTruthy();
+    expect(screen.getByText("Streak 4 hari")).toBeTruthy();
+  });
+
+  it("shows a broken streak as 0 and does not nudge", () => {
+    fake.player = {
+      player: guest({ completedIds: [1], streak: { current: 4, best: 4, lastActiveDate: "2026-12-10", since: "2026-12-07" } }),
+      loading: false,
+    };
+    render(<MapScreen />);
+    expect(screen.getByText("Streak 0 hari")).toBeTruthy();
+    expect(screen.queryByText(/supaya streak/)).toBeNull();
+  });
+
+  it("opens a completed level's funfact in a dialog and closes it", async () => {
+    vi.useRealTimers(); // user-event needs real timers
+    fake.player = { player: guest({ completedIds: [1] }), loading: false };
+    const user = userEvent.setup();
+    render(<MapScreen />);
+    await user.click(screen.getByRole("button", { name: "Funfact Lv 1 · Subhanallah" }));
+    const dialog = screen.getByRole("dialog", { name: "Funfact Lv 1 · Subhanallah" });
+    expect(dialog.textContent).toContain("HR Muslim 597");
+    await user.click(screen.getByRole("button", { name: "Tutup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says so when the guest sign-in failed", () => {
+    fake.auth = { ...fake.auth, uid: null };
+    fake.player = { player: null, loading: false };
+    render(<MapScreen />);
+    expect(screen.getByRole("alert").textContent).toContain("Tidak bisa masuk sebagai tamu");
+  });
+});

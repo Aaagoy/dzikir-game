@@ -1,69 +1,64 @@
-import Image from "next/image";
+import { ArrowRight, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Character } from "@/components/game/character";
+import { FinishMarker } from "@/components/game/finish-marker";
+import { SkyDecor } from "@/components/game/sky-decor";
+import { ThemePicker } from "@/components/game/theme-picker";
+import { buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
+/** Home. Static: it waits for neither the speech model nor Firebase. */
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
+      <SkyDecor />
+      <div className="relative flex flex-1 flex-col gap-12 px-5 pt-20 pb-12">
+        <section className="flex flex-col gap-6">
+          <div className="flex flex-col gap-3">
+            <h1 className="text-[40px] leading-tight font-bold text-ink theme-arcade:font-pixel theme-arcade:text-[32px]">
+              Jariyah
+            </h1>
+            <p className="text-xl leading-snug font-semibold text-balance text-ink">
+              Dzikir dengan suaramu, bacaan demi bacaan sampai finis.
+            </p>
+          </div>
+          <p className="max-w-[60ch] text-base leading-relaxed text-ink">
+            Baca dzikir dengan suara. HP-mu mengenali setiap bacaan dan pesawatmu maju selangkah. Sampai di finis, kamu
+            membaca faedah dzikir itu beserta dalilnya dari Majelis Tarjih Muhammadiyah. Gratis, tanpa iklan, untuk
+            siapa saja.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+          <div aria-hidden="true" className="flex items-end gap-2 py-2">
+            <Character />
+            <span className="mb-3 h-2.5 flex-1 overflow-hidden rounded-control bg-track">
+              <span className="block h-full w-2/5 rounded-control bg-track-fill" />
+            </span>
+            <FinishMarker />
+          </div>
+
+          <Link href="/main" className={buttonClasses("primary", "w-full text-lg")}>
+            Main sekarang
+            <ArrowRight aria-hidden="true" className="size-5" />
+          </Link>
+
+          <Card className="flex items-start gap-3 p-4">
+            <ShieldCheck aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-success" />
+            <div className="flex flex-col gap-1">
+              <p className="text-base font-bold">Suaramu tidak pernah keluar dari HP-mu.</p>
+              <p className="text-sm text-ink-muted">
+                Bacaanmu dikenali langsung di perangkat ini. Tidak ada rekaman yang dikirim atau disimpan.
+              </p>
+            </div>
+          </Card>
+        </section>
+
+        <section aria-labelledby="judul-tema" className="flex flex-col gap-3">
+          <h2 id="judul-tema" className="text-base font-bold text-ink theme-arcade:font-pixel theme-arcade:text-sm">
+            Pilih tema
+          </h2>
+          <ThemePicker />
+        </section>
+      </div>
+    </main>
   );
 }

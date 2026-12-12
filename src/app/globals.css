@@ -127,6 +127,8 @@
 }
 
 @theme inline {
+  /* Drop Tailwind's default palette: components can only colour with the theme tokens below. */
+  --color-*: initial;
   --color-sky-top: var(--sky-top);
   --color-sky-mid: var(--sky-mid);
   --color-sky-bottom: var(--sky-bottom);
