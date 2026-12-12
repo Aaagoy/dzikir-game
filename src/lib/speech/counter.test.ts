@@ -89,4 +89,36 @@ describe("Counter", () => {
     c.setStep(step(), 10);
     expect(await c.onUtterance(pcm)).toEqual([{ type: "hit", stepId: "s1", count: 11 }]);
   });
+
+  test("dua ucapan tumpang tindih pada step bersegmen: yang kedua tidak melempar galat", async () => {
+    const c = new Counter(new FakeScorer({ p0: GOOD }), cfg);
+    c.setStep(step({ repeat: 1, phonemes: undefined, segments: [{ arabic: "", latin: "", phonemes: "p0" }] }));
+    const [a, b] = await Promise.all([c.onUtterance(pcm), c.onUtterance(pcm)]);
+    expect(a).toEqual([
+      { type: "segment", stepId: "s1", segmentIndex: 0 },
+      { type: "step-done", stepId: "s1" },
+    ]);
+    expect(b).toEqual([]);
+  });
+
+  test("dua ucapan tumpang tindih pada step repeat: tidak melebihi repeat, step-done sekali", async () => {
+    const c = new Counter(new FakeScorer({ ab: GOOD }), cfg);
+    c.setStep(step({ repeat: 1 }));
+    const [a, b] = await Promise.all([c.onUtterance(pcm), c.onUtterance(pcm)]);
+    expect(a).toEqual([
+      { type: "hit", stepId: "s1", count: 1 },
+      { type: "step-done", stepId: "s1" },
+    ]);
+    expect(b).toEqual([]);
+  });
+
+  test("setStep pada step yang sama di tengah encode membuang hasil lama", async () => {
+    const s = step();
+    const c = new Counter(new FakeScorer({ ab: GOOD }), cfg);
+    c.setStep(s, 0);
+    const p = c.onUtterance(pcm);
+    c.setStep(s, 5);
+    expect(await p).toEqual([]);
+    expect(await c.onUtterance(pcm)).toEqual([{ type: "hit", stepId: "s1", count: 6 }]);
+  });
 });

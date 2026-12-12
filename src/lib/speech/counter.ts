@@ -10,6 +10,7 @@ export type CounterEvent =
 export class Counter {
   private step: LevelStep | null = null;
   private done = 0;
+  private generation = 0;
 
   constructor(
     private readonly scorer: PhonemeScorer,
@@ -20,6 +21,7 @@ export class Counter {
   setStep(step: LevelStep, alreadyDone = 0): void {
     this.step = step;
     this.done = alreadyDone;
+    this.generation++;
   }
 
   async onUtterance(pcm16k: Float32Array): Promise<CounterEvent[]> {
@@ -28,8 +30,10 @@ export class Counter {
     const total = step.segments ? step.segments.length : step.repeat;
     if (this.done >= total) return [];
 
+    const generation = this.generation;
     const enc = await this.scorer.encode(pcm16k);
-    if (this.step !== step) return []; // step changed while encoding
+    // setStep ran, or an overlapping call finished the step, while encoding
+    if (this.generation !== generation || this.done >= total) return [];
     const events: CounterEvent[] = [];
 
     if (step.segments) {
