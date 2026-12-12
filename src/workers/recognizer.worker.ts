@@ -16,7 +16,14 @@ export type WorkerHandlerDeps = {
   fetchModel: (url: string, onProgress: (loaded: number, total: number) => void) => Promise<Uint8Array>;
   createScorer: (model: Uint8Array, ortBase: string) => Promise<PhonemeScorer>;
   config?: RecognizerConfig;
+  /** Clock in ms for throttling; defaults to performance.now(). */
+  now?: () => number;
 };
+
+/** Minimum gap between `progress` messages; the final one (loaded === total) is always sent. */
+const PROGRESS_INTERVAL_MS = 200;
+/** Minimum gap between `level` messages (the mic meter does not need more). */
+const LEVEL_INTERVAL_MS = 100;
 
 function rms(pcm: Float32Array): number {
   if (pcm.length === 0) return 0;
@@ -28,6 +35,9 @@ function rms(pcm: Float32Array): number {
 /** Pure message handler (no Worker globals), so it can be tested with a fake scorer. */
 export function createWorkerHandler(deps: WorkerHandlerDeps): (msg: ToWorker) => Promise<void> {
   const cfg: RecognizerConfig = deps.config ?? RECOGNIZER_CONFIG;
+  const now = deps.now ?? (() => performance.now());
+  let lastProgressAt = -Infinity;
+  let lastLevelAt = -Infinity;
   const segmenter = new Segmenter(cfg);
   let counter: Counter | null = null;
   let loading: Promise<void> | null = null;
@@ -45,7 +55,12 @@ export function createWorkerHandler(deps: WorkerHandlerDeps): (msg: ToWorker) =>
   async function init(modelUrl: string, ortBase: string): Promise<void> {
     let model: Uint8Array;
     try {
-      model = await deps.fetchModel(modelUrl, (loaded, total) => deps.post({ type: "progress", loaded, total }));
+      model = await deps.fetchModel(modelUrl, (loaded, total) => {
+        const t = now();
+        if (loaded !== total && t - lastProgressAt < PROGRESS_INTERVAL_MS) return;
+        lastProgressAt = t;
+        deps.post({ type: "progress", loaded, total });
+      });
     } catch {
       deps.post({ type: "error", code: "model-download" });
       return;
@@ -61,7 +76,11 @@ export function createWorkerHandler(deps: WorkerHandlerDeps): (msg: ToWorker) =>
 
   async function onAudio(pcm: Float32Array, sampleRate: number): Promise<void> {
     if (!listening || !counter) return;
-    deps.post({ type: "level", rms: rms(pcm) });
+    const t = now();
+    if (t - lastLevelAt >= LEVEL_INTERVAL_MS) {
+      lastLevelAt = t;
+      deps.post({ type: "level", rms: rms(pcm) });
+    }
     if (!resampler || resampler.fromRate !== sampleRate) resampler = new Resampler(sampleRate, cfg.sampleRate);
     const utterances = segmenter.push(resampler.process(pcm));
     const mine = session;

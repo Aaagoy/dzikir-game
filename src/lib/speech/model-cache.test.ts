@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { getModel, MODEL_CACHE_NAME } from "./model-cache";
+import { getModel, isModelCached, MODEL_CACHE_NAME } from "./model-cache";
 
 const URL_ = "/models/test.onnx";
 
@@ -154,5 +154,23 @@ describe("getModel", () => {
     broken.open = async () => c; // every open returns the cache whose keys() fails
     const bytes = await getModel({ url: URL_, cacheStorage: broken, fetchFn: fakeFetch({ chunks: [[5]], contentLength: 1 }) });
     expect(Array.from(bytes)).toEqual([5]);
+  });
+});
+
+describe("isModelCached", () => {
+  test("isModelCached true after getModel, false before", async () => {
+    const { storage } = fakeCaches();
+    expect(await isModelCached(URL_, storage)).toBe(false);
+
+    await getModel({ url: URL_, cacheStorage: storage, fetchFn: fakeFetch({ chunks: [[1, 2]], contentLength: 2 }) });
+
+    expect(await isModelCached(URL_, storage)).toBe(true);
+    expect(await isModelCached("/models/other.onnx", storage)).toBe(false);
+  });
+
+  test("tanpa Cache Storage (konteks tidak aman) atau open gagal → false", async () => {
+    expect(await isModelCached(URL_, undefined)).toBe(false);
+    const broken = { open: async () => Promise.reject(new DOMException("no", "SecurityError")) } as unknown as CacheStorage;
+    expect(await isModelCached(URL_, broken)).toBe(false);
   });
 });

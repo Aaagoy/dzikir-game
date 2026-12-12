@@ -16,6 +16,7 @@ const STATE_LABEL: Record<MicState, string> = {
   listening: "Mendengarkan",
   paused: "Jeda (mic mati)",
   denied: "Izin mikrofon ditolak",
+  "mic-lost": "Mikrofon terputus",
   unsupported: "Browser tidak didukung",
   error: "Terjadi galat",
 };
@@ -254,6 +255,11 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
               Di Android: buka menu Chrome → Setelan → Setelan situs → Mikrofon, izinkan situs ini, lalu muat ulang.
             </p>
           </div>
+        )}
+        {mic === "mic-lost" && (
+          <p className="rounded bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            Sambungkan lagi mikrofon, lalu tekan Mulai.
+          </p>
         )}
         {mic === "unsupported" && (
           <p className="rounded bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">

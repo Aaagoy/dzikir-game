@@ -46,6 +46,39 @@ describe("recognizer worker handler", () => {
     ]);
   });
 
+  test("progress is throttled to 200ms with a final message", async () => {
+    let t = 0;
+    const { posted, handle } = setup({
+      now: () => t,
+      fetchModel: async (_url, onProgress) => {
+        const ticks = [[0, 10], [50, 20], [199, 30], [200, 40], [250, 50], [399, 60], [400, 70], [450, 100]];
+        for (const [at, loaded] of ticks) {
+          t = at;
+          onProgress(loaded, 100);
+        }
+        return new Uint8Array(100);
+      },
+    });
+    await handle(init);
+
+    expect(posted.filter((m) => m.type === "progress")).toEqual(
+      [10, 40, 70, 100].map((loaded) => ({ type: "progress", loaded, total: 100 })),
+    );
+  });
+
+  test("level messages at most every 100ms", async () => {
+    let t = 0;
+    const { posted, handle } = setup({ now: () => t });
+    await handle(init);
+    await handle({ type: "start", levelId: 1, stepIndex: 0, alreadyDone: 0 });
+    for (const at of [0, 50, 99, 100, 150, 199, 230]) {
+      t = at;
+      await handle({ type: "audio", pcm: new Float32Array(1600), sampleRate: 16000 });
+    }
+
+    expect(posted.filter((m) => m.type === "level")).toHaveLength(3); // at 0, 100 and 230
+  });
+
   test("ucapan 48 kHz → resample → segmen → hit", async () => {
     const { posted, handle } = setup();
     await handle(init);

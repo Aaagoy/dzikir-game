@@ -25,6 +25,11 @@ export const RECOGNIZER_CONFIG = {
   /** Unmatched utterances kept for joining (each join attempt is one more encode). */
   maxPendingUtterances: 4,
   /**
+   * Utterances waiting behind the one being encoded. When the device is slower than the reader the oldest waiting
+   * one is dropped, so counting does not fall further and further behind.
+   */
+  maxQueuedUtterances: 3,
+  /**
    * An utterance counts when (forced - free) / tokens >= this. Highest score of silence (-12.23) or white noise
    * (-5.19, 4 s at amplitude 0.5) over every level phrase, + 1.0, rounded up. TODO setel di Task 5
    */

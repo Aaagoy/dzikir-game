@@ -41,15 +41,27 @@ function concat(parts: Utterance[]): Float32Array {
  * on setStep and clearAudio.
  *
  * Calls are processed one at a time in arrival order. A call queued before setStep/clearAudio is skipped without
- * encoding.
+ * encoding. Backpressure for slow devices: at most `maxQueuedUtterances` wait behind the one being processed (the
+ * oldest waiting one is dropped, resolving to []), and joins are tried only when nothing waits, so a backlog costs one
+ * encode per utterance. A dropped utterance also breaks the join chain: audio on either side of it is never joined.
  */
+type Job = {
+  u: Utterance;
+  generation: number;
+  /** An utterance just before this one was dropped: pending audio is not contiguous with it. */
+  breakBefore: boolean;
+  resolve: (events: CounterEvent[]) => void;
+  reject: (err: unknown) => void;
+};
+
 export class Counter {
   private step: LevelStep | null = null;
   private done = 0;
   private generation = 0;
   private pending: Utterance[] = [];
   private capMs: number;
-  private queue: Promise<unknown> = Promise.resolve();
+  private waiting: Job[] = [];
+  private draining = false;
 
   constructor(
     private readonly scorer: PhonemeScorer,
@@ -70,22 +82,44 @@ export class Counter {
   clearAudio(): void {
     this.generation++;
     this.pending = [];
+    for (const job of this.waiting.splice(0)) job.resolve([]);
   }
 
   onUtterance(u: Utterance): Promise<CounterEvent[]> {
-    const generation = this.generation;
-    const run = this.queue.then(() => this.process(u, generation));
-    this.queue = run.catch(() => undefined);
-    return run;
+    return new Promise((resolve, reject) => {
+      this.waiting.push({ u, generation: this.generation, breakBefore: false, resolve, reject });
+      if (this.waiting.length > this.cfg.maxQueuedUtterances) {
+        this.waiting.shift()!.resolve([]);
+        if (this.waiting[0]) this.waiting[0].breakBefore = true;
+      }
+      if (!this.draining) void this.drain();
+    });
   }
 
-  private async process(u: Utterance, generation: number): Promise<CounterEvent[]> {
+  private async drain(): Promise<void> {
+    this.draining = true;
+    while (this.waiting.length > 0) {
+      const job = this.waiting.shift()!;
+      await Promise.resolve(); // a setStep/clearAudio in the same task still cancels it before any encode
+      try {
+        job.resolve(await this.process(job));
+      } catch (err) {
+        job.reject(err);
+      }
+    }
+    this.draining = false;
+  }
+
+  private async process({ u, generation, breakBefore }: Job): Promise<CounterEvent[]> {
     const step = this.step;
     if (!step || generation !== this.generation) return [];
     const total = step.segments ? step.segments.length : step.repeat;
     if (this.done >= total) return [];
 
-    const chain = this.joinable(u);
+    if (breakBefore) this.pending = [];
+    // With a backlog, score each utterance alone and keep it (and the pending ones) for a join once it drains.
+    const tryJoins = this.waiting.length === 0;
+    const chain = tryJoins ? this.joinable(u) : [];
     const candidates = [[u], ...chain.map((_, i) => [...chain.slice(i), u])]; // alone, then longest join first
     let k = 0;
     for (const parts of candidates) {
@@ -98,7 +132,7 @@ export class Counter {
     }
 
     if (k === 0) {
-      this.pending = [...chain, u].slice(-this.cfg.maxPendingUtterances);
+      this.pending = [...(tryJoins ? chain : this.pending), u].slice(-this.cfg.maxPendingUtterances);
       return [];
     }
     this.pending = [];

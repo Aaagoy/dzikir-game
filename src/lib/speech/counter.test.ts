@@ -350,6 +350,66 @@ describe("Counter: pembatalan sebelum encode", () => {
   });
 });
 
+describe("Counter: antrean ucapan (HP lebih lambat dari bacaan)", () => {
+  /** Holds the first encode until release(), so later utterances queue up behind it. */
+  function gated(fn: (audio: string, phonemes: string) => number) {
+    const sc = new AudioScorer(fn);
+    let release!: () => void;
+    sc.gate = new Promise((r) => (release = r));
+    return { sc, release: () => release() };
+  }
+
+  /** Utterance 1 starts encoding (and holds), then the others arrive while it runs. */
+  async function feed(c: Counter, sc: AudioScorer, n: number) {
+    const first = c.onUtterance(piece(1, 0));
+    await vi.waitFor(() => expect(sc.audios).toEqual(["1"]));
+    const rest = Array.from({ length: n - 1 }, (_, i) => c.onUtterance(piece(i + 2, (i + 1) * 800)));
+    return [first, ...rest];
+  }
+
+  test("drops the oldest queued utterance when the queue is full", async () => {
+    expect(RECOGNIZER_CONFIG.maxQueuedUtterances).toBe(3);
+    const { sc, release } = gated(() => GOOD);
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    const results = await feed(c, sc, 5); // 1 is encoding, 2..4 wait, 5 pushes 2 out
+    expect(await results[1]).toEqual([]); // dropped before the gate opens
+    release();
+
+    expect(await Promise.all(results)).toEqual([
+      [{ type: "hit", stepId: "s1", count: 1 }],
+      [],
+      [{ type: "hit", stepId: "s1", count: 2 }],
+      [{ type: "hit", stepId: "s1", count: 3 }],
+      [{ type: "hit", stepId: "s1", count: 4 }],
+    ]);
+    expect(sc.audios).toEqual(["1", "3", "4", "5"]); // 2 was never encoded
+  });
+
+  test("does not try joins while utterances are queued", async () => {
+    const { sc, release } = gated(() => BAD);
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    const results = await feed(c, sc, 3);
+    release();
+    await Promise.all(results);
+
+    // 2 is scored alone (3 still waits); 3 comes last with an empty queue, so joins are tried again.
+    expect(sc.audios).toEqual(["1", "2", "3", "1,2,3", "2,3"]);
+  });
+
+  test("ucapan yang dibuang memutus gabungan: audio sebelum dan sesudahnya tidak disambung", async () => {
+    const { sc, release } = gated(() => BAD);
+    const c = new Counter(sc, cfg);
+    c.setStep(step());
+    const results = await feed(c, sc, 5);
+    release();
+    await Promise.all(results);
+
+    expect(sc.audios).toEqual(["1", "3", "4", "5", "3,4,5", "4,5"]);
+  });
+});
+
 describe("maxUtteranceMsForStep", () => {
   test("frasa pendek → batas bawaan config", () => {
     expect(maxUtteranceMsForStep(step({ phonemes: "a".repeat(16) }), cfg)).toBe(cfg.maxUtteranceMs);

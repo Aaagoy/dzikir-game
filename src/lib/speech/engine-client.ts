@@ -10,6 +10,8 @@ export type MicState =
   | "listening"
   | "paused"
   | "denied"
+  /** The mic was on and its track ended on its own (device unplugged, OS interruption). start() again to recover. */
+  | "mic-lost"
   | "unsupported"
   | "error";
 
@@ -18,7 +20,10 @@ type StartArgs = { levelId: number; stepIndex: number; alreadyDone: number };
 
 export type RecognizerClient = {
   readonly state: MicState;
-  /** True from start() until the mic is on (or start failed/was cancelled). Further start() calls are ignored. */
+  /**
+   * True from start() until the mic is on (or start failed/was cancelled). A start() meanwhile does not ask for the mic
+   * again; its args replace the earlier ones and are used once the mic is on (the last one wins).
+   */
   readonly starting: boolean;
   /** Why the state is "unsupported" (null otherwise), so the page can say what to do. */
   readonly unsupportedReason: UnsupportedReason | null;
@@ -52,6 +57,7 @@ export function createRecognizerClient(deps: {
   let micOn = false; // only changed by the current session
   let recorderOwner = 0; // session that last called recorder.start()
   let starting = false;
+  let latest: StartArgs | null = null; // args of the newest start() while starting
   let unsupportedReason: UnsupportedReason | null = null;
 
   function notify(e?: FromWorker) {
@@ -86,6 +92,7 @@ export function createRecognizerClient(deps: {
   function cancelStart() {
     session++;
     pending = null;
+    latest = null;
     setStarting(false);
   }
 
@@ -145,8 +152,9 @@ export function createRecognizerClient(deps: {
       post({ type: "pause" });
       setState("paused");
     } else {
+      // The track ended after the mic was on; a refused permission rejects getUserMedia instead (startMic: "denied").
       post({ type: "stop" });
-      setState("denied");
+      setState("mic-lost");
     }
   }
 
@@ -178,7 +186,7 @@ export function createRecognizerClient(deps: {
   }
 
   async function start(levelId: number, stepIndex = 0, alreadyDone = 0): Promise<void> {
-    const args: StartArgs = { levelId, stepIndex, alreadyDone };
+    let args: StartArgs = { levelId, stepIndex, alreadyDone };
 
     if (micOn && state === "listening") {
       post({ type: "start", ...args }); // switch step while listening
@@ -189,16 +197,23 @@ export function createRecognizerClient(deps: {
       return;
     }
 
-    if (starting) return; // a start is already in flight (e.g. double click)
+    if (starting) {
+      latest = args; // a start is already in flight (double click, or the step changed meanwhile)
+      return;
+    }
 
     const mine = ++session;
+    latest = args;
     setStarting(true);
     try {
       await startMic(mine);
     } finally {
       if (mine === session) setStarting(false);
     }
-    if (mine !== session || !micOn) return;
+    if (mine !== session) return;
+    args = latest ?? args;
+    latest = null;
+    if (!micOn) return;
 
     ensureWorker();
     if (model === "ready") {
@@ -218,7 +233,8 @@ export function createRecognizerClient(deps: {
     cancelStart();
     micOff();
     post({ type: "pause" });
-    if (state !== "idle" && state !== "denied" && state !== "unsupported" && state !== "error") setState("paused");
+    const keep: MicState[] = ["idle", "denied", "mic-lost", "unsupported", "error"]; // the page still shows why
+    if (!keep.includes(state)) setState("paused");
   }
 
   function stop() {

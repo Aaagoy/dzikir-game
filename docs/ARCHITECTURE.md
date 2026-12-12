@@ -383,9 +383,25 @@ Protokol pesan worker:
 
 Saat `stop`, `pause` (Jeda), keluar halaman, atau tab disembunyikan: track mic dihentikan, AudioContext ditutup, dan
 buffer di worker dikosongkan (`segmenter.reset()`, riwayat resampler, dan ucapan tertunda di `Counter`). Jeda mematikan mic; melanjutkan berarti `start` lagi dengan
-`alreadyDone` = hitungan sejauh ini. Track yang berakhir sendiri (izin dicabut) atau `NotAllowedError` dari
-getUserMedia membuat state `denied`. Klien meminta mic dulu, baru mengirim `init` ke worker, jadi model tidak diunduh
-kalau izin ditolak. Worker dibuat lazily saat Mulai pertama dan dipakai ulang, sehingga model dimuat sekali per halaman.
+`alreadyDone` = hitungan sejauh ini. Izin yang ditolak saat getUserMedia (`NotAllowedError`, `SecurityError`) membuat
+state `denied`. Track yang berakhir sendiri **setelah** mic sempat menyala (mic dicabut, interupsi iOS, izin dicabut di
+tengah level) membuat state `mic-lost`; pemain memulihkannya dengan `start` lagi (kalau izinnya memang dicabut,
+`start` itu berakhir di `denied`). `pause` tidak mengubah `denied`/`mic-lost`, supaya halaman tetap menampilkan
+sebabnya. Klien meminta mic dulu, baru mengirim `init` ke worker, jadi model tidak diunduh kalau izin ditolak. Worker
+dibuat lazily saat Mulai pertama dan dipakai ulang, sehingga model dimuat sekali per halaman.
+
+Ketahanan untuk layar game:
+
+- `start` yang dipanggil saat `starting` (getUserMedia masih berjalan) tidak meminta mic lagi. Argumennya menggantikan
+  argumen sebelumnya dan dipakai begitu mic menyala (yang terakhir menang), jadi ganti step di saat itu tidak hilang.
+- Worker mengirim `progress` paling sering setiap 200 ms, ditambah satu pesan terakhir saat `loaded === total`, dan
+  `level` paling sering setiap 100 ms. Jam disuntikkan lewat `deps.now` (bawaan `performance.now()`) agar bisa diuji.
+- Antrean ucapan di `Counter` punya batas: paling banyak `maxQueuedUtterances` (3) ucapan menunggu di belakang ucapan
+  yang sedang di-encode. Kalau penuh, ucapan menunggu yang tertua dibuang tanpa di-encode (tidak dihitung), dan audio
+  di kedua sisinya tidak pernah digabung. Selama masih ada antrean, setiap ucapan hanya dicoba sendiri (satu encode);
+  gabungan dicoba lagi begitu antrean kosong.
+- `isModelCached(url)` (`model-cache.ts`) membuka Cache Storage `tilawa-model-v1` di perangkat dan memeriksa `match`,
+  supaya halaman tahu perlu menampilkan dialog unduh model atau tidak. Hasilnya false kalau Cache Storage tidak ada.
 
 ### 7.2 Menghitung bacaan (desain awal, wajib di-spike dulu)
 
@@ -420,7 +436,8 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
   - `Counter` memproses ucapan satu per satu. Ucapan yang masih mengantre saat `setStep`/`pause`/`stop` dilewati
     tanpa di-encode.
   - Biaya: setiap percobaan gabungan = satu `encode` lagi. Bacaan tiga potong menghabiskan ±5 encode (3 sendiri + 2
-    gabungan), bukan 3. Ini perlu dipantau di HP (lihat "Catatan untuk Rencana 2" di dokumen evaluasi).
+    gabungan), bukan 3. Kalau HP tertinggal, antrean dibatasi `maxQueuedUtterances` dan gabungan ditunda sampai antrean
+    kosong (lihat §7.1).
 - Ambang, panjang jeda, dan `minMsPerRep` disetel dengan **rekaman uji yang disiapkan pemilik**, yang diambil dari
   rekaman dzikir yang sudah ada di YouTube.
   - Pemilik yang mengambil dan menaruh file audio di folder lokal `eval-audio/` (gitignore). Agen AI tidak mengunduh dari YouTube.

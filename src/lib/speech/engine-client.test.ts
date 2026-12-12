@@ -49,7 +49,7 @@ function setup(support: typeof checkSupport = supported) {
 }
 
 describe("createRecognizerClient", () => {
-  test("getUserMedia NotAllowedError → state 'denied'", async () => {
+  test("permission error on getUserMedia stays denied", async () => {
     const { client, recorder, workerFactory } = setup();
     recorder.failWith = new DOMException("Permission denied", "NotAllowedError");
 
@@ -59,7 +59,7 @@ describe("createRecognizerClient", () => {
     expect(workerFactory).not.toHaveBeenCalled();
   });
 
-  test("track berakhir di tengah level (izin dicabut) → state 'denied'", async () => {
+  test("track ended after listening gives mic-lost", async () => {
     const { client, recorder, worker } = setup();
     await client.start(1);
     worker.emit({ type: "ready" });
@@ -67,9 +67,42 @@ describe("createRecognizerClient", () => {
 
     recorder.onEnd!("track-ended");
 
-    expect(client.state).toBe("denied");
+    expect(client.state).toBe("mic-lost");
     expect(recorder.stop).toHaveBeenCalled();
     expect(worker.types()).toContain("stop");
+
+    client.pause(); // the mic is already off: the page keeps showing why
+    expect(client.state).toBe("mic-lost");
+
+    await client.start(1, 0, 4); // reconnected, start again
+    expect(recorder.start).toHaveBeenCalledTimes(2);
+    expect(worker.posted.at(-1)).toEqual({ type: "start", levelId: 1, stepIndex: 0, alreadyDone: 4 });
+    expect(client.state).toBe("listening");
+  });
+
+  test("start during starting applies the latest args once listening", async () => {
+    const { client, worker, recorder } = setup();
+    const first = client.start(1, 0, 0);
+    expect(client.starting).toBe(true);
+    const second = client.start(2, 1, 5); // the step changed while getUserMedia was pending
+    await Promise.all([first, second]);
+    worker.emit({ type: "ready" });
+
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+    expect(worker.posted.filter((m) => m.type === "start")).toEqual([
+      { type: "start", levelId: 2, stepIndex: 1, alreadyDone: 5 },
+    ]);
+    expect(client.state).toBe("listening");
+
+    // Model already loaded: the latest args go out as soon as the mic is on.
+    client.pause();
+    const third = client.start(1, 0, 0);
+    const fourth = client.start(3, 1, 2);
+    await Promise.all([third, fourth]);
+    expect(worker.posted.filter((m) => m.type === "start").slice(1)).toEqual([
+      { type: "start", levelId: 3, stepIndex: 1, alreadyDone: 2 },
+    ]);
+    expect(client.state).toBe("listening");
   });
 
   test("support no-simd → state 'unsupported', worker tidak dibuat", async () => {

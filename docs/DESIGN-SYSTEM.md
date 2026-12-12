@@ -115,7 +115,7 @@ bukan hiasan umum.
 | `ProgressTrack` + `Character` | per tema | Karakter maju `index / total` dari lebar lintasan |
 | `DzikirDisplay` | single, multi-step, segmented | |
 | `Counter` | normal, selesai | `aria-live="polite"`, diumumkan tiap 1 bacaan untuk target ≤ 33, dan tiap 10 untuk target lebih besar |
-| `MicIndicator` | idle, downloading (persen), loading-model, listening (ikut rms), paused, denied, unsupported, error | Teks status selalu ada, bukan cuma warna |
+| `MicIndicator` | idle, downloading (persen), loading-model, listening (ikut rms), paused, denied, mic-lost, unsupported, error | Teks status selalu ada, bukan cuma warna |
 | `ModelDownloadDialog` | info ukuran + peringatan kuota → progres → selesai | |
 | `FunfactCard` | normal, dengan catatan "target game" | Isi: judul, faedah, rujukan (kecil), tombol lanjut/ulangi |
 | `TrialGate` | ajakan daftar setelah Lv 3 / di Lv 4 | "Progres kamu ikut tersimpan" |

@@ -2,6 +2,23 @@
 export const MODEL_CACHE_NAME = "tilawa-model-v1";
 
 /**
+ * True when the model at `url` is already in Cache Storage, so the page can skip the download prompt. False when
+ * Cache Storage is missing (non-secure context) or cannot be opened. Reads only this device's cache.
+ */
+export async function isModelCached(
+  url: string,
+  cacheStorage: CacheStorage | undefined = typeof caches === "undefined" ? undefined : caches,
+): Promise<boolean> {
+  if (!cacheStorage) return false;
+  try {
+    const cache = await cacheStorage.open(MODEL_CACHE_NAME);
+    return (await cache.match(url)) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Returns the model bytes from Cache Storage, or downloads them with progress and caches them.
  * The download is streamed into memory and cached only when it is complete: `loaded === content-length`, or, without
  * a usable content-length, the stream ended cleanly. A truncated or failed stream rejects and is never cached.

@@ -189,12 +189,19 @@ Hasil uji manual: belum dijalankan.
 
 ## Catatan untuk Rencana 2
 
-- Batasi frekuensi pesan `level` dan `progress` (throttle) sebelum dipakai layar game.
-- Layar game menyaring kejadian `hit`/`segment`/`step-done` berdasarkan `stepId` langkah yang sedang tampil (halaman
-  debug sudah melakukannya).
-- `start()` kedua saat getUserMedia masih berjalan diabaikan klien. Kalau layar game bisa berganti step di saat itu,
-  simpan argumen terakhir sebagai pending.
-- Tambah state "mic-lost" yang berbeda dari `denied` untuk perangkat dicabut atau interupsi iOS (sekarang keduanya
-  menjadi `denied`).
-- Antrean encode belum punya backpressure. Kalau HP lebih lambat dari bacaan (misalnya Lv20 dengan gabungan ucapan),
-  antrean memanjang dan hitungan tertinggal. Pertimbangkan membuang ucapan lama atau membatasi percobaan gabungan.
+Status per Rencana 2 Task 4 (rinciannya di ARCHITECTURE §7.1):
+
+- **Sudah ditangani.** Batasi frekuensi pesan `level` dan `progress` (throttle) sebelum dipakai layar game.
+  `progress` paling sering 200 ms ditambah pesan terakhir saat `loaded === total`; `level` paling sering 100 ms.
+- **Belum, untuk layar game (Rencana 2 Task 6).** Layar game menyaring kejadian `hit`/`segment`/`step-done`
+  berdasarkan `stepId` langkah yang sedang tampil (halaman debug sudah melakukannya).
+- **Sudah ditangani.** `start()` kedua saat getUserMedia masih berjalan diabaikan klien. Kalau layar game bisa
+  berganti step di saat itu, simpan argumen terakhir sebagai pending. Sekarang argumen `start()` terakhir dipakai begitu
+  mic menyala.
+- **Sudah ditangani.** Tambah state "mic-lost" yang berbeda dari `denied` untuk perangkat dicabut atau interupsi iOS
+  (sekarang keduanya menjadi `denied`). Track yang berakhir setelah mic menyala kini menjadi `mic-lost`; izin yang
+  ditolak saat getUserMedia tetap `denied`.
+- **Sudah ditangani.** Antrean encode belum punya backpressure. Kalau HP lebih lambat dari bacaan (misalnya Lv20 dengan
+  gabungan ucapan), antrean memanjang dan hitungan tertinggal. Pertimbangkan membuang ucapan lama atau membatasi
+  percobaan gabungan. Sekarang paling banyak `maxQueuedUtterances` (3) ucapan menunggu; yang tertua dibuang, dan
+  gabungan hanya dicoba saat antrean kosong. Dampaknya pada hitungan di HP lambat belum diukur.
