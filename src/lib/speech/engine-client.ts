@@ -1,7 +1,7 @@
 import { MODEL_URL } from "./config";
 import type { FromWorker, ToWorker } from "./protocol";
 import type { Recorder, RecorderEndReason } from "./recorder";
-import type { checkSupport } from "./support";
+import type { checkSupport, UnsupportedReason } from "./support";
 
 export type MicState =
   | "idle"
@@ -20,6 +20,8 @@ export type RecognizerClient = {
   readonly state: MicState;
   /** True from start() until the mic is on (or start failed/was cancelled). Further start() calls are ignored. */
   readonly starting: boolean;
+  /** Why the state is "unsupported" (null otherwise), so the page can say what to do. */
+  readonly unsupportedReason: UnsupportedReason | null;
   subscribe(fn: Listener): () => void;
   start(levelId: number, stepIndex?: number, alreadyDone?: number): Promise<void>;
   /** Mic off, worker buffers dropped. Resume with start(levelId, stepIndex, countSoFar). */
@@ -50,6 +52,7 @@ export function createRecognizerClient(deps: {
   let micOn = false; // only changed by the current session
   let recorderOwner = 0; // session that last called recorder.start()
   let starting = false;
+  let unsupportedReason: UnsupportedReason | null = null;
 
   function notify(e?: FromWorker) {
     for (const fn of [...listeners]) fn(state, e);
@@ -151,6 +154,7 @@ export function createRecognizerClient(deps: {
   async function startMic(mine: number): Promise<void> {
     const support = await deps.support();
     if (mine !== session) return;
+    unsupportedReason = support.ok ? null : support.reason;
     if (!support.ok) {
       setState("unsupported");
       return;
@@ -230,6 +234,9 @@ export function createRecognizerClient(deps: {
     },
     get starting() {
       return starting;
+    },
+    get unsupportedReason() {
+      return unsupportedReason;
     },
     subscribe(fn) {
       listeners.add(fn);

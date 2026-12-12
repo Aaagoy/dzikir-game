@@ -124,7 +124,7 @@ type WorkerScope = {
 
 /** Stand-in when Cache Storage is unavailable (non-secure context): always a miss, put is a no-op. */
 const noCache = {
-  open: async () => ({ match: async () => undefined, put: async () => undefined }),
+  open: async () => ({ match: async () => undefined, put: async () => undefined, keys: async () => [], delete: async () => false }),
 } as unknown as CacheStorage;
 
 if (typeof globalThis !== "undefined" && "WorkerGlobalScope" in globalThis) {

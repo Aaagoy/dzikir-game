@@ -113,8 +113,9 @@ manusia sungguhan. Script evaluasi sudah siap (`scripts/eval-recognizer.ts`).
 
 Langkah untuk pemilik (atau agen berikutnya):
 
-1. Siapkan `eval-audio/` (tidak ikut git). Isi dengan rekaman WAV 16 kHz mono; konversi dengan
-   `ffmpeg -i in.ext -ac 1 -ar 16000 out.wav`.
+1. Siapkan `eval-audio/` (tidak ikut git). Isi dengan rekaman WAV mono 16 kHz, 44,1 kHz, atau 48 kHz. File 44,1/48 kHz
+   di-resample dengan `Resampler` yang sama seperti di browser, jadi gerbang mengukur jalur yang dipakai pemain.
+   Format lain dikonversi dengan `ffmpeg -i in.ext -ac 1 -ar 16000 out.wav`.
 2. Buat `eval-audio/labels.json`, satu entri per file:
    `[{ "file": "lv1-a.wav", "levelId": 1, "stepId": "lv1-tasbih", "count": 33 }, ...]`. Sertakan beberapa klip obrolan
    atau bunyi latar dengan `"count": 0`.
@@ -130,6 +131,23 @@ Hal yang perlu dicek saat menyetel:
 - `scoreThreshold` −4,0 saat ini hanya berasal dari hening dan derau putih, belum dari suara sungguhan.
 - Batas bawah `energyThreshold` 0,005 berasal dari hening digital, bukan derau mic sungguhan.
 - Hit per klip dibatasi `repeat` pada step, jadi salah hitung hanya terlihat sampai batas itu.
+- **Jeda alami di koma.** Sertakan klip Lv3 (tahlil), Lv8, dan Lv20 yang dibaca dengan berhenti sejenak di setiap koma,
+  dan Ayat Kursi (Lv5) dengan tempo tartil. Ini menguji penggabungan ucapan (`maxJoinGapMs` 1,5 detik) dan batas
+  ucapan per step (`msPerPhoneme` 150 ms). Kalau jeda pembaca lebih panjang dari 1,5 detik, naikkan `maxJoinGapMs`;
+  kalau salah hitung naik karena gabungan, turunkan.
+- Gabungan ucapan dan ucapan panjang (sampai ±20 detik di Lv8) memberi jalur paksa lebih banyak frame, jadi skor derau
+  bisa naik. Cek klip `count: 0` yang panjang untuk level-level itu.
+
+Resampler (12 Desember 2026, Task perbaikan akhir): FIR windowed-sinc Blackman, 64 tap di 48 kHz (60 di 44,1 kHz),
+cutoff 7,2 kHz. Redaman nada 1 detik skala penuh setelah resample ke 16 kHz:
+
+| Nada | 1 kHz | 5 kHz | 6 kHz | 7 kHz | 8 kHz | 9 kHz | 10 kHz | 12 kHz |
+|---|---|---|---|---|---|---|---|---|
+| 48 kHz | 0,0 dB | 0,0 dB | −0,3 dB | −4,3 dB | −16,2 dB | −55,1 dB | −78,7 dB | −91,8 dB |
+| 44,1 kHz | 0,0 dB | 0,0 dB | −0,3 dB | −4,3 dB | −24,3 dB | −57,5 dB | −76,9 dB | −119,6 dB |
+
+Filter kotak sebelumnya hanya meredam 9 kHz −4,6 dB dan 12 kHz −9,5 dB (terlipat ke pita ucapan). Biaya: ±11–16 ms CPU
+per detik audio di Node.
 
 <!-- eval:begin -->
 Belum dijalankan pada rekaman.
@@ -157,9 +175,26 @@ butuh suara manusia:
   request selama mendengarkan, selain unduhan model pertama (`/models/...onnx`) dan berkas `/ort/` saat memuat.
 - [ ] **Izin ditolak.** Blokir mic lewat ikon gembok, muat ulang, tekan Mulai. Harapan: muncul teks cara mengizinkan
   mic, tanpa crash.
+- [ ] **Tahlil dengan jeda alami.** Level 3 → langkah 2 (tahlil) → baca sekali dengan berhenti sejenak di setiap koma,
+  seperti membaca biasa. Harapan: terhitung 1 / 1 setelah potongan terakhir.
+- [ ] **Lv20 di HP, ±20 kali.** Level 20 → baca ±20 kali berturut-turut di HP sambil memperhatikan hitungan.
+  Harapan: hitungan tidak makin tertinggal dari bacaan. Catat berapa detik keterlambatannya di akhir (antrean encode
+  belum punya backpressure).
 - [ ] **HP Android.** `npm run dev -- --experimental-https` → buka alamat `https://<IP-komputer>:3000/dev/recognizer`
   dari HP di jaringan yang sama (terima peringatan sertifikat) → Level 1 → baca 5 kali. Harapan: hitungan berjalan.
 
 Catat hasil (lulus/gagal dan catatan singkat per butir) di bawah ini.
 
 Hasil uji manual: belum dijalankan.
+
+## Catatan untuk Rencana 2
+
+- Batasi frekuensi pesan `level` dan `progress` (throttle) sebelum dipakai layar game.
+- Layar game menyaring kejadian `hit`/`segment`/`step-done` berdasarkan `stepId` langkah yang sedang tampil (halaman
+  debug sudah melakukannya).
+- `start()` kedua saat getUserMedia masih berjalan diabaikan klien. Kalau layar game bisa berganti step di saat itu,
+  simpan argumen terakhir sebagai pending.
+- Tambah state "mic-lost" yang berbeda dari `denied` untuk perangkat dicabut atau interupsi iOS (sekarang keduanya
+  menjadi `denied`).
+- Antrean encode belum punya backpressure. Kalau HP lebih lambat dari bacaan (misalnya Lv20 dengan gabungan ucapan),
+  antrean memanjang dan hitungan tertinggal. Pertimbangkan membuang ucapan lama atau membatasi percobaan gabungan.

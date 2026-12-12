@@ -80,6 +80,8 @@ describe("recorder", () => {
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
     });
     expect(FakeAudioContext.last!.audioWorklet.addModule).toHaveBeenCalledWith("/audio-worklet/capture.js");
+    // explicit: a stereo mic is down-mixed to 1 channel before the worklet, not passed as 2 channels
+    expect(FakeWorkletNode.last!.opts).toMatchObject({ channelCount: 1, channelCountMode: "explicit" });
     const frame = new Float32Array(4800);
     FakeWorkletNode.last!.port.onmessage!({ data: frame } as MessageEvent);
     expect(onPcm).toHaveBeenCalledWith(frame, 48000);

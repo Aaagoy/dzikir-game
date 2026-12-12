@@ -419,9 +419,11 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
   **tidak ada di mesin ini**. Kalau pemilik memberikannya, pakai sebagai acuan. Kalau tidak, bangun dari README Tilawa.
 - `scripts/copy-ort.mjs` menyalin `ort-wasm*.wasm|mjs` dari `node_modules/onnxruntime-web/dist` ke `public/ort/` saat `postinstall`.
 - `next.config.ts`: header `Cache-Control: public, max-age=31536000, immutable` untuk `/models/*` dan `/ort/*`.
-  Nama file model menyertakan versi, jadi ganti model berarti ganti nama.
+  Nama file model menyertakan versi, jadi ganti model berarti ganti nama. Nama file `/ort/` tidak berversi, jadi
+  `onnxruntime-web` (dan `onnxruntime-node`) dikunci persis di `package.json`; menaikkan versinya berarti mengganti
+  path atau strategi cache `/ort/`.
 - Di klien, `model-cache.ts` menyimpan model di Cache Storage (`tilawa-model-v1`) dan mengunduhnya dengan progress
-  (stream reader). Sebelum mengunduh, tampilkan ukuran dan peringatan kuota.
+  (stream reader). Setelah model baru tersimpan, entri lain di cache itu dihapus supaya tidak ada dua model ±66 MB. Sebelum mengunduh, tampilkan ukuran dan peringatan kuota.
 - **Tempat menyajikan model (diputuskan saat spike).** Setiap perangkat baru mengunduh 66 MB, sedangkan bandwidth
   Vercel Hobby terbatas (sekitar 100 GB/bulan, cek angka terbaru), atau kira-kira 1.500 pemain baru per bulan. Karena
   itu, model **tidak disajikan dari Vercel di produksi**. Urutan pilihan, semuanya tanpa kartu kredit:
@@ -435,8 +437,10 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
 
 ### 7.4 Dukungan perangkat
 
-Sebelum mengunduh model, cek dukungan WASM SIMD (paket `wasm-feature-detect`), `AudioWorklet`, dan `getUserMedia`.
-Kalau ada yang tidak didukung, tampilkan pesan yang menyebut browser yang bisa dipakai. Izin mic ditolak → tampilkan
+Sebelum mengunduh model, cek konteks aman (`isSecureContext`, alasan `insecure`: buka lewat HTTPS atau localhost),
+lalu dukungan WASM SIMD (paket `wasm-feature-detect`), `AudioWorklet`, dan `getUserMedia`.
+Kalau ada yang tidak didukung, tampilkan pesan yang menyebut browser yang bisa dipakai (klien menyimpan alasannya di
+`unsupportedReason`). Izin mic ditolak → tampilkan
 cara mengizinkan ulang.
 
 ## 8. Tema saat runtime

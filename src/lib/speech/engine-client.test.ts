@@ -82,6 +82,20 @@ describe("createRecognizerClient", () => {
     expect(recorder.start).not.toHaveBeenCalled();
   });
 
+  test("unsupported menyimpan alasannya (insecure); start berikutnya yang didukung menghapusnya", async () => {
+    let result: Awaited<ReturnType<typeof checkSupport>> = { ok: false, reason: "insecure" };
+    const { client } = setup(async () => result);
+    expect(client.unsupportedReason).toBeNull();
+
+    await client.start(1);
+    expect(client.state).toBe("unsupported");
+    expect(client.unsupportedReason).toBe("insecure");
+
+    result = { ok: true };
+    await client.start(1);
+    expect(client.unsupportedReason).toBeNull();
+  });
+
   test("progress → 'downloading', ready → 'listening'", async () => {
     const { client, worker, states } = setup();
     await client.start(5, 0, 2);

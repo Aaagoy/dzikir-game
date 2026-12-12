@@ -19,6 +19,21 @@ describe("checkSupport", () => {
     expect(await checkSupport()).toEqual({ ok: true });
   });
 
+  test("bukan konteks aman (http di IP LAN) → insecure, dicek paling awal", async () => {
+    simd.mockResolvedValue(false);
+    vi.stubGlobal("isSecureContext", false);
+    vi.stubGlobal("AudioWorkletNode", undefined);
+    vi.stubGlobal("navigator", {});
+    expect(await checkSupport()).toEqual({ ok: false, reason: "insecure" });
+  });
+
+  test("konteks aman → lanjut ke cek lain", async () => {
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("AudioWorkletNode", class {});
+    vi.stubGlobal("navigator", mic);
+    expect(await checkSupport()).toEqual({ ok: true });
+  });
+
   test("tanpa SIMD → no-simd", async () => {
     simd.mockResolvedValue(false);
     vi.stubGlobal("AudioWorkletNode", class {});

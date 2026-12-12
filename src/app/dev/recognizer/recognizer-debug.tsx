@@ -7,7 +7,7 @@ import { createRecognizerWorker } from "@/lib/speech/create-worker";
 import { createRecognizerClient, type MicState, type RecognizerClient } from "@/lib/speech/engine-client";
 import type { FromWorker } from "@/lib/speech/protocol";
 import { createRecorder } from "@/lib/speech/recorder";
-import { checkSupport } from "@/lib/speech/support";
+import { checkSupport, type UnsupportedReason } from "@/lib/speech/support";
 
 const STATE_LABEL: Record<MicState, string> = {
   idle: "Belum mulai",
@@ -26,10 +26,23 @@ const ERROR_TEXT: Record<Extract<FromWorker, { type: "error" }>["code"], string>
   internal: "Galat internal pengenal suara. Coba tekan Mulai lagi.",
 };
 
+const UNSUPPORTED_TEXT: Record<UnsupportedReason, string> = {
+  insecure:
+    "Mikrofon hanya bisa dipakai di koneksi aman. Buka lewat HTTPS atau localhost (di HP: npm run dev -- --experimental-https).",
+  "no-simd": "Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.",
+  "no-worklet": "Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.",
+  "no-mic": "Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.",
+};
+
 /** RMS shown as a full bar. */
 const RMS_FULL = 0.2;
 
 const mb = (bytes: number) => (bytes / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+
+function stepAt(levelId: number, stepIndex: number) {
+  const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
+  return { level, step: level.steps[stepIndex] ?? level.steps[0] };
+}
 
 export default function RecognizerDebug() {
   const [levelId, setLevelId] = useState(1);
@@ -42,7 +55,10 @@ export default function RecognizerDebug() {
   const [rms, setRms] = useState(0);
   const [errorCode, setErrorCode] = useState<keyof typeof ERROR_TEXT | null>(null);
   const [events, setEvents] = useState<string[]>([]);
+  const [unsupported, setUnsupported] = useState<UnsupportedReason | null>(null);
   const clientRef = useRef<RecognizerClient | null>(null);
+  // Step whose events count. Set synchronously in choose(), so late events of the previous step are ignored.
+  const stepIdRef = useRef(stepAt(1, 0).step.id);
 
   useEffect(() => {
     return () => {
@@ -51,13 +67,13 @@ export default function RecognizerDebug() {
     };
   }, []);
 
-  const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
-  const step = level.steps[stepIndex] ?? level.steps[0];
+  const { level, step } = stepAt(levelId, stepIndex);
   const total = step.segments ? step.segments.length : step.repeat;
   const nextSegment = step.segments?.[done];
   const shownRms = mic === "listening" ? rms : 0;
 
   function onEvent(e: FromWorker) {
+    if ("stepId" in e && e.stepId !== stepIdRef.current) return; // late event of a step no longer shown
     switch (e.type) {
       case "progress":
         setProgress({ loaded: e.loaded, total: e.total });
@@ -93,6 +109,7 @@ export default function RecognizerDebug() {
       c.subscribe((s, e) => {
         setMic(s);
         setStarting(c.starting);
+        setUnsupported(c.unsupportedReason);
         if (e) onEvent(e);
       });
       clientRef.current = c;
@@ -119,10 +136,14 @@ export default function RecognizerDebug() {
   }
 
   function choose(nextLevel: number, nextStep: number) {
+    stepIdRef.current = stepAt(nextLevel, nextStep).step.id;
     setLevelId(nextLevel);
     setStepIndex(nextStep);
     resetCount();
-    if (mic === "listening") void clientRef.current?.start(nextLevel, nextStep, 0);
+    // While the model loads the client keeps the latest start as pending, so the new step is the one that begins.
+    if (mic === "listening" || mic === "downloading" || mic === "loading-model") {
+      void clientRef.current?.start(nextLevel, nextStep, 0);
+    }
   }
 
   const busy = starting || mic === "listening" || mic === "downloading" || mic === "loading-model";
@@ -219,7 +240,7 @@ export default function RecognizerDebug() {
         )}
         {mic === "unsupported" && (
           <p className="rounded bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-            Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.
+            {UNSUPPORTED_TEXT[unsupported ?? "no-simd"]}
           </p>
         )}
         {mic === "error" && errorCode && (

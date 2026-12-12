@@ -91,7 +91,12 @@ export function createRecorder(deps: { mediaDevices?: MediaDevices; doc?: Docume
       if (mine !== session) return; // stop() already released everything
       source = ctx.createMediaStreamSource(stream);
       // No outputs: the node is a sink, so nothing is played back and it still gets processed.
-      node = new AudioWorkletNode(ctx, "capture", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1 });
+      node = new AudioWorkletNode(ctx, "capture", {
+        numberOfInputs: 1,
+        numberOfOutputs: 0,
+        channelCount: 1,
+        channelCountMode: "explicit",
+      });
       const rate = ctx.sampleRate;
       node.port.onmessage = (e: MessageEvent<Float32Array>) => {
         if (live && mine === session) onPcm(e.data, rate);

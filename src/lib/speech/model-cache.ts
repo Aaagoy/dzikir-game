@@ -61,6 +61,15 @@ export async function getModel(opts: {
     );
   } catch {
     // Quota or private mode: still usable for this session, just downloaded again next time.
+    return bytes;
+  }
+  try {
+    // Only one model is kept: drop older entries (e.g. a previous model URL) so they do not hold ~66 MB of quota.
+    for (const req of await cache.keys()) {
+      if (new URL(url, req.url).href !== req.url) await cache.delete(req);
+    }
+  } catch {
+    // Cleanup is best effort.
   }
   return bytes;
 }
