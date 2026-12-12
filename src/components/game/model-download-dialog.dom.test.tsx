@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Activity, StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ModelDownloadDialog } from "./model-download-dialog";
@@ -74,5 +75,45 @@ describe("ModelDownloadDialog", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("button", { name: "Batal" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the modal when Next hides the page in <Activity>", () => {
+    const props = { sizeMb: 69, onConfirm: vi.fn(), onCancel: vi.fn() };
+    const view = render(
+      <Activity mode="visible">
+        <ModelDownloadDialog open {...props} />
+      </Activity>,
+    );
+    const dialog = view.container.querySelector("dialog")!;
+    expect(dialog.open).toBe(true);
+    view.rerender(
+      <Activity mode="hidden">
+        <ModelDownloadDialog open {...props} />
+      </Activity>,
+    );
+    expect(dialog.open).toBe(false);
+  });
+
+  it("stays open and reports no cancel under Strict Mode, whose extra effect cleanup closes it once", async () => {
+    // Like a browser: close() fires a "close" event later, and that event is not cancelled by a showModal() meanwhile.
+    const proto = HTMLDialogElement.prototype;
+    const originalClose = proto.close;
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      setTimeout(() => this.dispatchEvent(new Event("close")), 0);
+    };
+    try {
+      const onCancel = vi.fn();
+      const view = render(
+        <StrictMode>
+          <ModelDownloadDialog open sizeMb={69} onConfirm={() => {}} onCancel={onCancel} />
+        </StrictMode>,
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(view.container.querySelector("dialog")!.open).toBe(true);
+      expect(onCancel).not.toHaveBeenCalled();
+    } finally {
+      proto.close = originalClose;
+    }
   });
 });

@@ -22,7 +22,7 @@ import { Toast } from "@/components/ui/toast";
 import { apiPost, type ApiResult } from "@/lib/api/client";
 import { useAuth } from "@/lib/firebase/auth-provider";
 import { usePlayer } from "@/lib/firebase/use-player";
-import { initialPlayState, playReducer, type CompleteResult, type PlayState } from "@/lib/game/play-machine";
+import { initialPlayState, playReducer, type CompleteResult, type PlayEvent, type PlayState } from "@/lib/game/play-machine";
 import { displayStreak } from "@/lib/game/streak";
 import { TRIAL_MAX_LEVEL } from "@/lib/game/unlock";
 import { MODEL_URL } from "@/lib/speech/config";
@@ -104,7 +104,7 @@ function PlayLevel({ level }: { level: Level }) {
   const { ready, isGuest, getIdToken } = useAuth();
   const { player } = usePlayer();
   const reduceMotion = useReducedMotion();
-  const [state, dispatch] = useReducer(playReducer, level, initialPlayState);
+  const [state, reactDispatch] = useReducer(playReducer, level, initialPlayState);
   const [mic, setMic] = useState<MicState>("idle");
   const [micStarting, setMicStarting] = useState(false);
   const [rms, setRms] = useState(0);
@@ -114,14 +114,21 @@ function PlayLevel({ level }: { level: Level }) {
   const [askDownload, setAskDownload] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const clientRef = useRef<RecognizerClient | null>(null);
-  // Latest state for callbacks that outlive a render (worker events, effects keyed on phase only). Updated in a layout
-  // effect, i.e. before any later worker message can be handled, so a late hit of the previous step does not vibrate.
-  const live = useRef({ stepId: state.stepId, done: state.done, reduceMotion });
+  // Values for effects keyed on phase only.
+  const live = useRef({ done: state.done, reduceMotion });
+  // The reducer state after every event dispatched so far, ahead of React's render. Every dispatch goes through the same
+  // pure reducer in the same order, so it always equals the state React will render. Worker messages can arrive back to
+  // back before a re-render, so "did this reading count?" is answered here, not from the last rendered state.
+  const latest = useRef(state);
+  const dispatch = useCallback((event: PlayEvent) => {
+    latest.current = playReducer(latest.current, event);
+    reactDispatch(event);
+  }, []);
   // False while the page is hidden (Next keeps left pages in <Activity mode="hidden">) or unmounted.
   const shown = useRef(true);
 
   useLayoutEffect(() => {
-    live.current = { stepId: state.stepId, done: state.done, reduceMotion };
+    live.current = { done: state.done, reduceMotion };
   });
 
   const getClient = useCallback((): RecognizerClient => {
@@ -145,10 +152,12 @@ function PlayLevel({ level }: { level: Level }) {
             setRms(e.rms);
             break;
           case "hit":
-          case "segment":
-            if (e.stepId === live.current.stepId) vibrate();
+          case "segment": {
+            const before = latest.current;
             dispatch(e);
+            if (latest.current !== before) vibrate(); // the reducer counted it (current step, level running)
             break;
+          }
           case "step-done":
             dispatch(e);
             break;
@@ -160,7 +169,7 @@ function PlayLevel({ level }: { level: Level }) {
       clientRef.current = c;
     }
     return clientRef.current;
-  }, []);
+  }, [dispatch]);
 
   // Leaving the page (unmount, or Next hiding it in <Activity> under cacheComponents): mic off, worker gone, and the
   // level back to "ready". A hidden page keeps its state and re-runs its effects when shown, so without this reset a
@@ -181,7 +190,7 @@ function PlayLevel({ level }: { level: Level }) {
       setDownload(undefined);
       setWorkerError(null);
     };
-  }, []);
+  }, [dispatch]);
 
   const post = useCallback(
     async <T,>(path: string, body: unknown): Promise<ApiResult<T>> => {
@@ -219,14 +228,14 @@ function PlayLevel({ level }: { level: Level }) {
     return () => {
       cancelled = true;
     };
-  }, [state.phase, state.runId, post]);
+  }, [state.phase, state.runId, post, dispatch]);
 
   const beginRun = useCallback(async () => {
     dispatch({ type: "start" });
     const result = await post<{ runId: string }>("/api/runs", { levelId: level.id });
     if (!shown.current) return; // left meanwhile: the level was reset; the server run simply expires
     dispatch(result.ok ? { type: "run-started", runId: result.data.runId } : { type: "run-failed", code: result.error.code });
-  }, [level.id, post]);
+  }, [level.id, post, dispatch]);
 
   async function onStart() {
     setPreparing(true);

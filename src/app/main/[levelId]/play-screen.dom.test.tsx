@@ -155,13 +155,18 @@ describe("PlayScreen", () => {
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
   });
 
-  it("does not vibrate for a late hit of the previous step", async () => {
+  it("does not vibrate for a late hit of the previous step that arrives before React re-renders", async () => {
     const vibrate = vi.fn();
     Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
     await startLevel(3);
-    emit("listening", { type: "step-done", stepId: "lv3-takbir" });
     vibrate.mockClear();
-    emit("listening", { type: "hit", stepId: "lv3-takbir", count: 33 });
+    // Both messages in one act: no render or effect runs between them, as when worker messages arrive back to back.
+    act(() => {
+      for (const fn of fake.listeners) {
+        (fn as Listener)("listening", { type: "step-done", stepId: "lv3-takbir" });
+        (fn as Listener)("listening", { type: "hit", stepId: "lv3-takbir", count: 33 });
+      }
+    });
     expect(vibrate).not.toHaveBeenCalled();
     expect(counterText()).toContain("0 dari 1 bacaan");
   });

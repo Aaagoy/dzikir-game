@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Activity } from "react";
+import { Activity, StrictMode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayerView } from "@/lib/game/player";
 import { EMPTY_STREAK } from "@/lib/game/streak";
@@ -129,5 +129,30 @@ describe("MapScreen", () => {
       </Activity>,
     );
     expect(view.container.querySelector("dialog")).toBeNull();
+  });
+
+  it("keeps the funfact dialog open under Strict Mode, whose extra effect cleanup closes it once", async () => {
+    vi.useRealTimers();
+    // Like a browser: close() fires a "close" event later, and that event is not cancelled by a showModal() meanwhile.
+    const proto = HTMLDialogElement.prototype;
+    const originalClose = proto.close;
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      setTimeout(() => this.dispatchEvent(new Event("close")), 0);
+    };
+    try {
+      fake.player = { player: guest({ completedIds: [1] }), loading: false };
+      const user = userEvent.setup();
+      render(
+        <StrictMode>
+          <MapScreen />
+        </StrictMode>,
+      );
+      await user.click(screen.getByRole("button", { name: "Funfact Lv 1 · Subhanallah" }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.getByRole("dialog", { name: "Funfact Lv 1 · Subhanallah" })).toBeTruthy();
+    } finally {
+      proto.close = originalClose;
+    }
   });
 });

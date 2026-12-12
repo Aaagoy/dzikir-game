@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Wifi } from "lucide-react";
-import { useEffect, useId, useRef, type SyntheticEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type SyntheticEvent } from "react";
 import { Button } from "@/components/ui/button";
 
 type ModelDownloadDialogProps = { open: boolean; sizeMb: number; onConfirm(): void; onCancel(): void };
@@ -35,10 +35,26 @@ export function ModelDownloadDialog({ open, sizeMb, onConfirm, onCancel }: Model
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  // Next keeps a left page in <Activity mode="hidden">, where passive effects do not run: close the modal before the page
+  // is hidden, or it would stay in the top layer and keep the visible page inert.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.open) dialog.close?.();
+    };
+  }, []);
+
   function cancel() {
     if (!wantOpen.current) return;
     wantOpen.current = false;
     onCancelRef.current();
+  }
+
+  // A "close" queued by an earlier close() (Strict Mode's extra cleanup) can arrive after showModal() reopened the
+  // dialog; only a close that left the dialog closed is the browser closing it.
+  function onDialogClose() {
+    if (ref.current?.open) return;
+    cancel();
   }
 
   function onDialogCancel(e: SyntheticEvent<HTMLDialogElement>) {
@@ -50,7 +66,7 @@ export function ModelDownloadDialog({ open, sizeMb, onConfirm, onCancel }: Model
     <dialog
       ref={ref}
       onCancel={onDialogCancel}
-      onClose={cancel}
+      onClose={onDialogClose}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-body`}
       className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-card border-(length:--border-width) border-surface-border bg-surface p-0 text-ink shadow-card"

@@ -100,7 +100,11 @@ function FunfactDialog({ level, onClose }: { level: Level; onClose(): void }) {
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // A "close" queued by an earlier close() (Strict Mode's extra cleanup) can arrive after showModal() reopened the
+      // dialog; only a close that left the dialog closed counts.
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
       aria-label={`Funfact Lv ${level.id} · ${level.title}`}
       className="m-auto w-[min(30rem,calc(100vw-2rem))] bg-transparent p-0 text-ink"
     >
