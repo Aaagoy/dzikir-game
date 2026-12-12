@@ -41,8 +41,7 @@ const RMS_FULL = 0.2;
 /** Option text longer than this is cut, so a long step does not widen the select past the page. */
 const OPTION_MAX_CHARS = 48;
 
-const FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:focus-visible:outline-emerald-400";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 const clip = (text: string) => (text.length > OPTION_MAX_CHARS ? `${text.slice(0, OPTION_MAX_CHARS - 1)}…` : text);
 
@@ -55,7 +54,7 @@ function stepAt(levelId: number, stepIndex: number) {
   return { level, step: level.steps[stepIndex] ?? level.steps[0] };
 }
 
-export default function RecognizerDebug({ arabicClassName }: { arabicClassName: string }) {
+export default function RecognizerDebug() {
   const [levelId, setLevelId] = useState(1);
   const [stepIndex, setStepIndex] = useState(0);
   const [mic, setMic] = useState<MicState>("idle");
@@ -160,14 +159,16 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
 
   const busy = starting || mic === "listening" || mic === "downloading" || mic === "loading-model";
 
-  const selectClass = `w-full min-w-0 rounded border border-zinc-300 bg-white p-2 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 ${FOCUS}`;
-  const buttonClass = `min-h-11 flex-1 rounded px-4 py-2 font-medium disabled:opacity-50 sm:flex-none ${FOCUS}`;
+  const selectClass = `min-h-11 w-full min-w-0 rounded-control border-(length:--border-width) border-surface-border bg-surface px-3 py-2 text-ink disabled:opacity-50 ${FOCUS}`;
+  const buttonClass = `min-h-11 flex-1 rounded-control border-(length:--border-width) px-4 py-2 font-semibold shadow-card disabled:opacity-50 sm:flex-none ${FOCUS}`;
+  const secondaryClass = `${buttonClass} border-surface-border bg-surface text-ink`;
+  const boxClass = "rounded-card border-(length:--border-width) bg-surface p-3 text-sm text-ink";
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-6 font-sans sm:min-h-0">
       <header>
         <h1 className="text-2xl font-semibold">Debug pengenal suara</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-ink-muted">
           Halaman khusus pengembangan. Audio diproses di perangkat ini dan tidak dikirim ke mana pun.
         </p>
       </header>
@@ -206,10 +207,10 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
       </section>
 
       {/* On phones the controls sit at the bottom, within thumb reach, and stay there while scrolling. */}
-      <section className="sticky bottom-0 order-last -mx-6 -mb-6 mt-auto flex gap-3 border-t border-zinc-200 bg-white/95 px-6 py-3 dark:border-zinc-800 dark:bg-zinc-950/95 sm:static sm:order-none sm:mx-0 sm:mb-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:dark:bg-transparent">
+      <section className="sticky bottom-0 order-last -mx-6 -mb-6 mt-auto flex gap-3 border-t-(length:--border-width) border-surface-border bg-surface/95 px-6 py-3 sm:static sm:order-none sm:mx-0 sm:mb-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0">
         <button
           type="button"
-          className={`${buttonClass} bg-emerald-700 text-white`}
+          className={`${buttonClass} border-accent bg-accent text-on-accent`}
           onClick={onStart}
           disabled={busy}
         >
@@ -217,7 +218,7 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
         </button>
         <button
           type="button"
-          className={`${buttonClass} bg-amber-400 text-zinc-950`}
+          className={secondaryClass}
           onClick={() => clientRef.current?.pause()}
           disabled={mic !== "listening"}
         >
@@ -225,7 +226,7 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
         </button>
         <button
           type="button"
-          className={`${buttonClass} bg-zinc-700 text-white`}
+          className={secondaryClass}
           onClick={onStop}
           disabled={mic === "idle" && !starting}
         >
@@ -233,10 +234,10 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
         </button>
       </section>
 
-      <section className="flex flex-col gap-3 rounded border border-zinc-200 p-4 dark:border-zinc-800">
+      <section className="flex flex-col gap-3 rounded-card border-(length:--border-width) border-surface-border bg-surface p-4 text-ink shadow-card">
         <p aria-live="polite">
           Status: <strong data-testid="mic-state">{STATE_LABEL[mic]}</strong>{" "}
-          <code className="text-xs text-zinc-600 dark:text-zinc-400">({mic})</code>
+          <code className="text-xs text-ink-muted">({mic})</code>
         </p>
         {mic === "downloading" && progress && (
           <p className="text-sm">
@@ -245,8 +246,8 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
           </p>
         )}
         {mic === "denied" && (
-          <div className="rounded bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-100">
-            <p className="font-medium">Mikrofon tidak diizinkan.</p>
+          <div className={`${boxClass} border-danger`}>
+            <p className="font-semibold text-danger">Mikrofon tidak diizinkan.</p>
             <p>
               Di komputer: klik ikon gembok di sebelah kiri alamat situs, ubah <em>Mikrofon</em> menjadi{" "}
               <em>Izinkan</em>, lalu muat ulang halaman ini.
@@ -257,33 +258,33 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
           </div>
         )}
         {mic === "mic-lost" && (
-          <p className="rounded bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <p className={`${boxClass} border-ink-muted`}>
             Sambungkan lagi mikrofon, lalu tekan Mulai.
           </p>
         )}
         {mic === "unsupported" && (
-          <p className="rounded bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <p className={`${boxClass} border-ink-muted`}>
             {UNSUPPORTED_TEXT[unsupported ?? "no-simd"]}
           </p>
         )}
         {mic === "error" && errorCode && (
-          <p className="rounded bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-100">
+          <p className={`${boxClass} border-danger text-danger`}>
             {ERROR_TEXT[errorCode]}
           </p>
         )}
 
         <p className="text-5xl font-semibold tabular-nums" aria-live="polite" aria-atomic="true">
           {done} / {total}{" "}
-          {stepDone && <span className="text-base text-emerald-700 dark:text-emerald-400">selesai</span>}
+          {stepDone && <span className="text-xl font-bold text-success">selesai</span>}
         </p>
         {step.segments && (
           <div className="flex flex-col gap-1">
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-ink-muted">
               {nextSegment ? `Penggalan berikutnya (${done + 1} dari ${total})` : "Semua penggalan sudah terbaca."}
             </p>
             {nextSegment && (
               <>
-                <p lang="ar" dir="rtl" className={`${arabicClassName} text-[36px] leading-[1.6]`}>
+                <p lang="ar" dir="rtl" className="font-arabic text-[36px] leading-[1.6]">
                   {nextSegment.arabic}
                 </p>
                 <p className="text-sm italic">{nextSegment.latin}</p>
@@ -293,7 +294,7 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
         )}
 
         <div className="flex flex-col gap-1">
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          <p className="text-xs text-ink-muted">
             Level mic: RMS {shownRms.toFixed(3)},{" "}
             {mic !== "listening"
               ? "mic tidak aktif"
@@ -301,18 +302,18 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
                 ? "di atas ambang (terdengar sebagai suara)"
                 : "di bawah ambang (dianggap hening)"}
           </p>
-          <div className="relative h-4 w-full overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800">
+          <div className="relative h-4 w-full overflow-hidden rounded-control bg-track">
             <div
-              className="h-full bg-emerald-500 transition-[width] duration-100"
+              className="h-full bg-track-fill transition-[width] duration-100 motion-reduce:transition-none"
               style={{ width: `${Math.min(1, shownRms / RMS_FULL) * 100}%` }}
             />
             <div
-              className="absolute top-0 h-full w-0.5 bg-zinc-950 dark:bg-white"
+              className="absolute top-0 h-full w-0.5 bg-ink ring-1 ring-surface"
               style={{ left: `${(RECOGNIZER_CONFIG.energyThreshold / RMS_FULL) * 100}%` }}
               aria-hidden="true"
             />
           </div>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          <p className="text-xs text-ink-muted">
             Garis tegak = ambang energi {RECOGNIZER_CONFIG.energyThreshold}. Suara di bawah garis tidak diproses.
           </p>
         </div>
@@ -321,7 +322,7 @@ export default function RecognizerDebug({ arabicClassName }: { arabicClassName: 
       <section className="text-sm">
         <h2 className="font-medium">Kejadian terakhir</h2>
         {events.length === 0 ? (
-          <p className="text-zinc-600 dark:text-zinc-400">Belum ada.</p>
+          <p className="text-ink-muted">Belum ada.</p>
         ) : (
           <ul className="list-inside list-disc font-mono text-xs">
             {events.map((ev, i) => (
