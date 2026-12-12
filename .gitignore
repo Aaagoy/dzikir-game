@@ -12,3 +12,4 @@ firestore-debug.log
 .impeccable/hook.cache.json
 next-env.d.ts
 *.tsbuildinfo
+ui-debug.log

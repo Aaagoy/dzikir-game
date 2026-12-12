@@ -129,12 +129,21 @@ File di repo:
 - `firestore.indexes.json`: index leaderboard (ARCHITECTURE §5.3).
 - `firebase.json`: konfigurasi emulator (auth: 9099, firestore: 8080, UI: 4000) dan path rules/index.
 
+Prasyarat emulator: **Java 21** harus ada di `PATH` (`java -version` menampilkan 21; di Windows set `JAVA_HOME` ke
+folder Microsoft OpenJDK 21 kalau `PATH` masih menunjuk Java lama). Emulator memakai project id `demo-jariyah`
+(awalan `demo-` berarti tanpa kredensial asli). Port: auth 9099, firestore 8080, UI 4000. Kalau port 8080 dipakai
+program lain (misalnya Tomcat XAMPP), hentikan program itu dulu. Emulator mengunduh jar-nya sekali ke
+`~/.cache/firebase/emulators`.
+
 Pengembangan lokal:
 
 ```
-npm run emulators      # terminal 1
+npm run emulators      # terminal 1 (firebase emulators:start --project demo-jariyah)
 npm run dev            # terminal 2, dengan NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
+npm run test:emu       # tes rules dan API: menjalankan emulator lalu vitest project "emu"
 ```
+
+`npm test` hanya menjalankan tes unit dan DOM (tanpa emulator).
 
 Deploy rules dan index ke proyek asli **[pemilik]**: `firebase deploy --only firestore:rules,firestore:indexes`.
 

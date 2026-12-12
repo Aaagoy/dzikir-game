@@ -1,0 +1,85 @@
+import { readFileSync } from "node:fs";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+
+let env: RulesTestEnvironment;
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-jariyah",
+    firestore: {
+      rules: readFileSync("firestore.rules", "utf8"),
+      host: "127.0.0.1",
+      port: 8080,
+    },
+  });
+});
+
+afterAll(async () => {
+  await env.cleanup();
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "users/alice"), { totalReadings: 5 });
+    await setDoc(doc(db, "users/bob"), { totalReadings: 9 });
+    await setDoc(doc(db, "leaderboard/alice"), { currentStreak: 2 });
+    await setDoc(doc(db, "nicknames/alice"), { uid: "alice" });
+    await setDoc(doc(db, "mergeTickets/t1"), { guestUid: "alice" });
+  });
+});
+
+describe("firestore rules", () => {
+  it("owner can read own user doc", async () => {
+    const db = env.authenticatedContext("alice").firestore();
+    await assertSucceeds(getDoc(doc(db, "users/alice")));
+  });
+
+  it("cannot read another user doc", async () => {
+    const db = env.authenticatedContext("alice").firestore();
+    await assertFails(getDoc(doc(db, "users/bob")));
+  });
+
+  it("owner cannot write own user doc", async () => {
+    const db = env.authenticatedContext("alice").firestore();
+    await assertFails(setDoc(doc(db, "users/alice"), { totalReadings: 999 }));
+    await assertFails(updateDoc(doc(db, "users/alice"), { totalReadings: 999 }));
+    await assertFails(deleteDoc(doc(db, "users/alice")));
+  });
+
+  it("anyone can read leaderboard", async () => {
+    await assertSucceeds(
+      getDoc(doc(env.unauthenticatedContext().firestore(), "leaderboard/alice")),
+    );
+    await assertSucceeds(
+      getDoc(doc(env.authenticatedContext("bob").firestore(), "leaderboard/alice")),
+    );
+  });
+
+  it("nobody can write leaderboard", async () => {
+    const db = env.authenticatedContext("alice").firestore();
+    await assertFails(setDoc(doc(db, "leaderboard/alice"), { currentStreak: 99 }));
+    await assertFails(deleteDoc(doc(db, "leaderboard/alice")));
+    await assertFails(
+      setDoc(doc(env.unauthenticatedContext().firestore(), "leaderboard/x"), { currentStreak: 1 }),
+    );
+  });
+
+  it("nicknames and mergeTickets are unreadable", async () => {
+    const db = env.authenticatedContext("alice").firestore();
+    await assertFails(getDoc(doc(db, "nicknames/alice")));
+    await assertFails(getDoc(doc(db, "mergeTickets/t1")));
+  });
+
+  it("unauthenticated cannot read users", async () => {
+    const db = env.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(db, "users/alice")));
+  });
+});
