@@ -146,6 +146,28 @@
 }
 
 /*
+ * Theme variants, for the few places where markup (not just tokens) differs per theme: per-theme illustrations
+ * and the Arcade pressed-button effect. No attribute on <html> = Fajar, so "fajar" styles are the unprefixed default.
+ */
+@custom-variant theme-malam (&:where([data-theme="malam"], [data-theme="malam"] *));
+@custom-variant theme-arcade (&:where([data-theme="arcade"], [data-theme="arcade"] *));
+@custom-variant theme-arcade-day (&:where([data-theme="arcade"][data-variant="day"], [data-theme="arcade"][data-variant="day"] *));
+
+/* "Current" level node on the map: a slow, small breath (DESIGN-SYSTEM §7). Used with motion-safe: only. */
+@theme {
+  --animate-breathe: breathe 2.4s ease-in-out infinite;
+  @keyframes breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.08);
+    }
+  }
+}
+
+/*
  * Shape utilities. Not in @theme because a same-name entry (--radius-card: var(--radius-card)) would emit a
  * self-referencing variable into Tailwind's theme layer.
  */
