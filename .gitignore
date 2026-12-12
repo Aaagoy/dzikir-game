@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env*
+!.env.example
+public/models/
+public/ort/
+eval-audio/
+.superpowers/
+firebase-debug.log
+firestore-debug.log
+*.local
+.impeccable/hook.cache.json
+next-env.d.ts
+*.tsbuildinfo
