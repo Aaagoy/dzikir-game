@@ -44,7 +44,7 @@ Ditulis sebagai CSS variables di `src/app/globals.css`, dan dipetakan ke Tailwin
 | `--on-accent` | `#FFFFFF` | `#1A1530` | `#1D1D1D` | `#1D1D1D` |
 | `--track` | `#F3E3D6` | `#2A3566` | `#1D1D1D` | `#000000` |
 | `--track-fill` | `#D2643F` | `#E2B85C` | `#FFE14D` | `#FFE14D` |
-| `--success` | `#2F7D5B` | `#7BD3A8` | `#1F8A3B` | `#7BE38F` |
+| `--success` | `#2F7D5B` | `#7BD3A8` | `#1F883A` | `#7BE38F` |
 | `--danger` | `#B42318` | `#FF8A80` | `#C62828` | `#FF8A80` |
 | `--focus-ring` | `#33313F` | `#F6D98B` | `#1D1D1D` | `#FFE14D` |
 
@@ -52,8 +52,11 @@ Hasil cek kontras (rasio WCAG):
 - **Fajar:** ink di atas langit 8,4–10,4; ink-muted di atas langit 5,2; accent di atas surface 5,1+; putih di atas accent 6,5.
   Accent di atas langit hanya 4,3–4,8, jadi **teks accent berukuran kecil hanya boleh di atas `--surface`**. Di atas langit,
   accent hanya untuk teks besar (≥ 24 px tebal) seperti angka hitungan.
-- **Malam:** semua pasangan ≥ 8,4.
+- **Malam:** semua pasangan lulus AA (≥ 4,5). Ink di atas langit 8,9–15,3; ink-muted di atas langit 6,0–10,3; ink di atas
+  surface 12,6; ink-muted di atas surface 8,5; accent di atas surface 11,2; on-accent di atas accent 12,8; success di atas
+  surface 8,7; danger di atas surface 6,8 dan di atas langit 4,8–8,2.
 - **Arcade:** ink di atas langit siang 8,9. **Angka hitungan di Arcade siang memakai `--ink`, bukan putih** (putih hanya 1,9).
+  Success siang `#1F883A` di atas surface putih 4,52 (sebelumnya `#1F8A3B` hanya 4,41, jadi digelapkan sedikit dengan hue yang sama).
 
 Setiap perubahan token wajib dicek ulang kontrasnya.
 
