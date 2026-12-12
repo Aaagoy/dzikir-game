@@ -4,6 +4,7 @@ import { Activity, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiResult } from "@/lib/api/client";
 import type { AuthValue } from "@/lib/firebase/auth-provider";
+import { SignInError } from "@/lib/firebase/auth-errors";
 import type { PlayerView } from "@/lib/game/player";
 import { EMPTY_STREAK } from "@/lib/game/streak";
 import type { MicState } from "@/lib/speech/engine-client";
@@ -222,6 +223,50 @@ describe("PlayScreen", () => {
     expect(fake.apiPost.mock.calls.filter(([path]) => path === "/api/runs")).toHaveLength(1);
   });
 
+  for (const code of ["INTERNAL", "UNAUTHENTICATED"]) {
+    it(`offers 'Coba kirim lagi' after a ${code} complete failure and resends the same runId`, async () => {
+      routeApi({ complete: [{ ok: false, error: { code, message: "" } }, COMPLETE_OK] });
+      const user = await startLevel(1);
+      emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+      const resend = await screen.findByRole("button", { name: "Coba kirim lagi" });
+      expect(screen.queryByRole("button", { name: "Ulangi" })).toBeNull();
+      await user.click(resend);
+      expect(await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" })).toBeTruthy();
+      const completes = fake.apiPost.mock.calls.filter(([path]) => path !== "/api/runs");
+      expect(completes.map(([path]) => path)).toEqual([`/api/runs/${RUN_ID}/complete`, `/api/runs/${RUN_ID}/complete`]);
+    });
+  }
+
+  it("treats getIdToken throwing during complete as a connection problem and resends", async () => {
+    const getIdToken = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce("token-1")
+      .mockRejectedValueOnce(new Error("token refresh failed"))
+      .mockResolvedValue("token-1");
+    fake.auth = { ...fake.auth, getIdToken };
+    const user = await startLevel(1);
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    expect(
+      await screen.findByText("Hasilmu belum terkirim karena tidak ada koneksi. Periksa internet, lalu kirim lagi."),
+    ).toBeTruthy();
+    expect(fake.apiPost.mock.calls.filter(([path]) => path !== "/api/runs")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Coba kirim lagi" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" })).toBeTruthy();
+    expect(fake.apiPost).toHaveBeenCalledWith(`/api/runs/${RUN_ID}/complete`, {}, "token-1");
+  });
+
+  it("asks for a reload instead of an endless 'Coba lagi' when the guest sign-in fails again", async () => {
+    fake.auth = { ...fake.auth, uid: null, getIdToken: async () => Promise.reject(new SignInError()) };
+    const user = userEvent.setup();
+    render(<PlayScreen levelId={1} />);
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    expect(
+      await screen.findByText("Tidak bisa masuk sebagai tamu. Periksa koneksi internet, lalu muat ulang halaman."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Coba lagi" })).toBeNull();
+    expect(fake.apiPost).not.toHaveBeenCalled();
+  });
+
   it("explains TOO_FAST and lets the player start over", async () => {
     routeApi({ complete: [{ ok: false, error: { code: "TOO_FAST", message: "" } }] });
     const user = await startLevel(1);
@@ -323,6 +368,38 @@ describe("PlayScreen inside a hidden and shown Activity", () => {
     await act(async () => {});
     expect(fake.apiPost.mock.calls.filter(([path]) => path !== "/api/runs")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Mulai" })).toBeTruthy();
+  });
+
+  it("ignores a start that was in flight when the page was hidden, and uses the start made after return", async () => {
+    const starts: Array<(r: ApiResult<unknown>) => void> = [];
+    fake.apiPost.mockImplementation((path: string) =>
+      path === "/api/runs"
+        ? new Promise<ApiResult<unknown>>((resolve) => {
+            starts.push(resolve);
+          })
+        : Promise.resolve(COMPLETE_OK),
+    );
+    const OLD_RUN = "3f2b8c1e-0000-4000-8000-00000000000a";
+    const NEW_RUN = "3f2b8c1e-0000-4000-8000-00000000000b";
+    const user = userEvent.setup();
+    const view = render(inActivity("visible"));
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    await waitFor(() => expect(starts).toHaveLength(1));
+    view.rerender(inActivity("hidden"));
+    view.rerender(inActivity("visible"));
+    await act(async () => {});
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    await waitFor(() => expect(starts).toHaveLength(2));
+
+    await act(async () => starts[0]({ ok: true, data: { runId: OLD_RUN } }));
+    expect(fake.client.start).not.toHaveBeenCalled();
+
+    await act(async () => starts[1]({ ok: true, data: { runId: NEW_RUN } }));
+    await waitFor(() => expect(fake.client.start).toHaveBeenCalledWith(1, 0, 0));
+    emit("listening");
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await waitFor(() => expect(fake.apiPost).toHaveBeenCalledWith(`/api/runs/${NEW_RUN}/complete`, {}, "token-1"));
+    expect(fake.apiPost).not.toHaveBeenCalledWith(`/api/runs/${OLD_RUN}/complete`, {}, "token-1");
   });
 
   it("shows Mulai, not the old funfact card, when returning after finishing", async () => {

@@ -21,3 +21,12 @@ const STATUS: Record<ApiErrorCode, number> = {
 export function apiError(code: ApiErrorCode, message: string, extra?: { availableAt?: string }): Response {
   return Response.json({ error: { code, message, ...extra } }, { status: STATUS[code] });
 }
+
+/**
+ * Server log for an unexpected route error: the route, the error name and its message only. Never the request body,
+ * the token, or user data (AGENTS.md rule 1, ARCHITECTURE §6).
+ */
+export function logRouteError(route: string, err: unknown): void {
+  const what = err instanceof Error ? `${err.name}: ${err.message}` : `NonError: ${typeof err}`;
+  console.error(`[${route}] ${what}`);
+}

@@ -7,8 +7,8 @@ import { MAX_RUN_MS, minRunMs } from "@/lib/game/run-validation";
 import { EMPTY_STREAK, type Streak } from "@/lib/game/streak";
 
 import { clearFirestore, signUpEmail, signUpGuest } from "../../../../tests/emu-helpers";
-import { completeRun } from "./[runId]/complete/route";
-import { startRun } from "./route";
+import { completeRun, POST as completePOST } from "./[runId]/complete/route";
+import { POST as startPOST, startRun } from "./route";
 
 const T0 = new Date("2026-12-12T03:00:00Z");
 const LEVEL_1 = getLevel(1)!;
@@ -171,19 +171,75 @@ describe("POST /api/runs and /api/runs/{runId}/complete", () => {
     expect(user?.activeRun).toBeNull();
   });
 
-  it("second complete with same runId gives RUN_NOT_FOUND and counts once", async () => {
+  it("repeat complete with the same runId returns the same result and counts once", async () => {
     const { uid, idToken } = await signUpGuest();
     const runId = await start(idToken, 1, T0);
     const now = after(T0, minRunMs(LEVEL_1));
-    expect((await complete(idToken, runId, now)).status).toBe(200);
+    const first = await complete(idToken, runId, now);
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as CompleteBody;
+    const stored = await readUser(uid);
 
-    const again = await complete(idToken, runId, after(now, 1000));
+    // A day later in WIB: the repeat must not touch the streak or count the level again.
+    const again = await complete(idToken, runId, after(now, 24 * 60 * 60 * 1000));
 
-    expect(again.status).toBe(404);
-    expect(await errorCode(again)).toBe("RUN_NOT_FOUND");
+    expect(again.status).toBe(200);
+    expect((await again.json()) as CompleteBody).toEqual(firstBody);
     const user = await readUser(uid);
     expect(user?.totalReadings).toBe(levelTotalReadings(LEVEL_1));
     expect(user?.levels["1"].timesCompleted).toBe(1);
+    expect(user?.streak).toEqual(stored?.streak);
+    expect(user?.updatedAt.toMillis()).toBe(now.getTime());
+    expect(user?.lastCompletedRun).toEqual({ runId, result: firstBody });
+  });
+
+  it("keeps only the latest completed run: an older or unknown runId after that is RUN_NOT_FOUND", async () => {
+    const { uid, idToken } = await signUpGuest();
+    const firstRun = await start(idToken, 1, T0);
+    const firstEnd = after(T0, minRunMs(LEVEL_1));
+    expect((await complete(idToken, firstRun, firstEnd)).status).toBe(200);
+    const secondRun = await start(idToken, 1, after(firstEnd, 1000));
+    const secondEnd = after(firstEnd, 1000 + minRunMs(LEVEL_1));
+    expect((await complete(idToken, secondRun, secondEnd)).status).toBe(200);
+
+    const stale = await complete(idToken, firstRun, after(secondEnd, 1000));
+    expect(stale.status).toBe(404);
+    expect(await errorCode(stale)).toBe("RUN_NOT_FOUND");
+    const unknown = await complete(idToken, crypto.randomUUID(), after(secondEnd, 2000));
+    expect(unknown.status).toBe(404);
+    expect(await errorCode(unknown)).toBe("RUN_NOT_FOUND");
+
+    const user = await readUser(uid);
+    expect(user?.levels["1"].timesCompleted).toBe(2);
+    expect(user?.totalReadings).toBe(2 * levelTotalReadings(LEVEL_1));
+    expect(user?.lastCompletedRun?.runId).toBe(secondRun);
+  });
+
+  it("rejects a runId that is not a UUID with 400 INVALID_REQUEST", async () => {
+    const { idToken } = await signUpGuest();
+    await start(idToken, 1, T0);
+
+    const res = await complete(idToken, "not-a-uuid", after(T0, minRunMs(LEVEL_1)));
+
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("INVALID_REQUEST");
+  });
+
+  it("the exported POST handlers use the server clock and read runId from the params promise", async () => {
+    const { uid, idToken } = await signUpGuest();
+    const started = await startPOST(startRequest(idToken, { levelId: 1 }));
+    expect(started.status).toBe(200);
+    const { runId } = (await started.json()) as { runId: string };
+    expect((await readUser(uid))?.activeRun?.runId).toBe(runId);
+
+    // Straight after the start (server clock): the run is found, and is too fast.
+    const res = await completePOST(completeRequest(idToken, runId), { params: Promise.resolve({ runId }) });
+    expect(res.status).toBe(422);
+    expect(await errorCode(res)).toBe("TOO_FAST");
+
+    const bad = await completePOST(completeRequest(idToken, "x"), { params: Promise.resolve({ runId: "x" }) });
+    expect(bad.status).toBe(400);
+    expect(await errorCode(bad)).toBe("INVALID_REQUEST");
   });
 
   it("old runId after a new run started gives RUN_NOT_FOUND", async () => {

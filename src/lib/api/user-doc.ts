@@ -14,6 +14,12 @@ export type LevelProgress = {
 
 export type ActiveRun = { runId: string; levelId: number; startedAt: Timestamp };
 
+/** The 200 body of `POST /api/runs/{runId}/complete`. */
+export type CompleteResponse = { streak: Streak; totalReadings: number; nextLevelUnlocked: boolean };
+
+/** The latest completed run and its response, so a repeated complete (lost response) gets the same answer. */
+export type LastCompletedRun = { runId: string; result: CompleteResponse };
+
 /** `users/{uid}` document (ARCHITECTURE §5.1). `levels` is keyed by the level id as a string. */
 export type UserDoc = {
   isAnonymous: boolean;
@@ -28,6 +34,8 @@ export type UserDoc = {
   totalReadings: number;
   streak: Streak;
   activeRun: ActiveRun | null;
+  /** Missing on docs written before it existed. */
+  lastCompletedRun?: LastCompletedRun | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
@@ -47,6 +55,7 @@ export function newUserDoc(isGuest: boolean, now: Date): UserDoc {
     totalReadings: 0,
     streak: { ...EMPTY_STREAK },
     activeRun: null,
+    lastCompletedRun: null,
     createdAt: ts,
     updatedAt: ts,
   };

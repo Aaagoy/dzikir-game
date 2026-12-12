@@ -51,7 +51,9 @@ main digerakkan reducer murni (`play-machine`) yang menerima kejadian `engine-cl
 2. **Tamu memanggil API untuk Lv 4, atau level yang belum terbuka, langsung tanpa UI** → `TRIAL_LIMIT` / `LEVEL_LOCKED`,
    tidak ada `activeRun` baru. (Task 3.)
 3. **`complete` dipanggil dua kali, terlambat lebih dari 3 jam, atau dengan `runId` lama setelah run baru dimulai** →
-   `RUN_NOT_FOUND`, total bacaan dan streak tidak bertambah dua kali. (Task 3.)
+   complete kedua dengan runId yang sama mengembalikan hasil yang sama tanpa menghitung dua kali (`lastCompletedRun`,
+   ruling R8); terlambat > 3 jam atau `runId` lama → `RUN_NOT_FOUND`. Total bacaan dan streak tidak bertambah dua kali.
+   (Task 3, perbaikan review akhir.)
 4. **Main lewat tengah malam WIB / jam HP diubah** → streak dihitung dari jam server: selesai 23.59 WIB lalu 00.01 WIB
    = +1, jam HP tidak berpengaruh. (Task 1: tes batas tengah malam UTC+7; Task 3: `now` disuntikkan.)
 5. **Kejadian `hit` terlambat dari langkah sebelumnya tiba setelah layar pindah langkah** → diabaikan, hitungan langkah

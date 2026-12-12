@@ -11,15 +11,16 @@ import { Toast } from "@/components/ui/toast";
 import { useAuth } from "@/lib/firebase/auth-provider";
 import { usePlayer } from "@/lib/firebase/use-player";
 import { displayStreak, streakAtRisk } from "@/lib/game/streak";
-import { toWibDate } from "@/lib/time/wib";
+import { useWibToday } from "@/lib/time/use-wib-today";
 
 /**
- * The level map with the player's streak. The device clock is used only to show the streak status; the server
- * decides the streak itself.
+ * The level map with the player's streak. The device clock is used only to show the streak status (re-read every
+ * 60 s, so it rolls over at 00.00 WIB); the server decides the streak itself.
  */
 export function MapScreen() {
   const { uid, ready } = useAuth();
-  const { player, loading } = usePlayer();
+  const { player, loading, error } = usePlayer();
+  const today = useWibToday();
   const [funfactLevel, setFunfactLevel] = useState<Level | null>(null);
 
   // Next keeps a left page in <Activity mode="hidden">: forget the open funfact so it is closed on return.
@@ -27,7 +28,6 @@ export function MapScreen() {
     return () => setFunfactLevel(null);
   }, []);
 
-  const today = player ? toWibDate(new Date()) : null;
   const streak = player && today ? displayStreak(player.streak, today) : undefined;
   const atRisk = player && today ? streakAtRisk(player.streak, today) : false;
 
@@ -37,6 +37,8 @@ export function MapScreen() {
       <div className="flex flex-1 flex-col gap-5 px-4 pt-2 pb-10">
         {!ready || loading ? (
           <MapSkeleton />
+        ) : uid && error ? (
+          <Toast kind="error">Tidak bisa memuat progres. Periksa koneksi, lalu muat ulang.</Toast>
         ) : !uid || !player ? (
           <Toast kind="error">Tidak bisa masuk sebagai tamu. Periksa koneksi internet, lalu muat ulang halaman.</Toast>
         ) : (

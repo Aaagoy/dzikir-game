@@ -127,12 +127,22 @@ describe("playReducer", () => {
     expect(s.phase).toBe("done");
   });
 
-  it("complete-retry is ignored after TOO_FAST or without a runId", () => {
-    let s = playReducer(playing(lv1), { type: "step-done", stepId: lv1.steps[0].id });
-    s = playReducer(s, { type: "complete-failed", code: "TOO_FAST" });
-    expect(playReducer(s, { type: "complete-retry" })).toBe(s);
+  it("complete-retry is ignored after TOO_FAST or RUN_NOT_FOUND, or without a runId", () => {
+    const finishing = playReducer(playing(lv1), { type: "step-done", stepId: lv1.steps[0].id });
+    for (const code of ["TOO_FAST", "RUN_NOT_FOUND"]) {
+      const s = playReducer(finishing, { type: "complete-failed", code });
+      expect(playReducer(s, { type: "complete-retry" })).toBe(s);
+    }
     const noRun: PlayState = { ...initialPlayState(lv1), phase: "failed", errorCode: "NETWORK" };
     expect(playReducer(noRun, { type: "complete-retry" })).toBe(noRun);
+  });
+
+  it("complete-retry resends after any other failure (INTERNAL, UNAUTHENTICATED, ...)", () => {
+    const finishing = playReducer(playing(lv1), { type: "step-done", stepId: lv1.steps[0].id });
+    for (const code of ["INTERNAL", "UNAUTHENTICATED", "INVALID_REQUEST", "SIGN_IN_FAILED"]) {
+      const s = playReducer(playReducer(finishing, { type: "complete-failed", code }), { type: "complete-retry" });
+      expect(s).toMatchObject({ phase: "finishing", runId: "r1", errorCode: null });
+    }
   });
 
   it("accepts hit, segment and last step-done while paused", () => {

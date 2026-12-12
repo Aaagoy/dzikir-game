@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 
 import { verifyRequest } from "@/lib/api/auth";
-import { apiError } from "@/lib/api/errors";
+import { apiError, logRouteError } from "@/lib/api/errors";
 import { completedLevelIds, newUserDoc, type UserDoc } from "@/lib/api/user-doc";
 import { getAdmin } from "@/lib/firebase/admin";
 import { canStartLevel } from "@/lib/game/unlock";
@@ -48,7 +48,8 @@ export async function startRun(req: Request, now: Date): Promise<Response> {
       case "NOT_FOUND":
         return apiError("INVALID_REQUEST", "Permintaan tidak valid.");
     }
-  } catch {
+  } catch (err) {
+    logRouteError("POST /api/runs", err);
     return apiError("INTERNAL", "Terjadi kesalahan di server. Coba lagi sebentar lagi.");
   }
 }

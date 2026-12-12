@@ -85,10 +85,12 @@ src/
   content/
     levels.ts                       Isi 20 level (sumber kebenaran isi game)
   lib/
-    firebase/client.ts              Inisialisasi SDK klien
-    firebase/admin.ts               Inisialisasi firebase-admin (server saja)
-    firebase/auth-provider.tsx      Login anonim otomatis, useAuth()
-    firebase/use-player.ts          usePlayer(): onSnapshot users/{uid} (hanya baca)
+    firebase/client.ts              Inisialisasi SDK klien (app + Auth saja, tanpa Firestore)
+    firebase/firestore.ts           getDb(): Firestore klien, hanya dimuat oleh usePlayer
+    firebase/admin.ts               Inisialisasi firebase-admin (server saja; menolak env emulator di produksi)
+    firebase/auth-provider.tsx      Login anonim otomatis, useAuth(); getIdToken() mencoba login tamu sekali lagi
+    firebase/auth-errors.ts         SignInError: login tamu gagal lagi (layar main minta muat ulang)
+    firebase/use-player.ts          usePlayer(): onSnapshot users/{uid} (hanya baca), status loading/error
     api/auth.ts                     verifyRequest(): ambil & verifikasi ID token
     api/client.ts                   apiPost(): POST ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
     api/errors.ts                   Bentuk error API seragam
@@ -103,6 +105,7 @@ src/
     game/nickname.ts                Normalisasi & validasi nickname
     game/merge.ts                   Gabungkan progres tamu ke akun
     time/wib.ts                     Tanggal WIB dari Date server
+    time/use-wib-today.ts           useWibToday(): tanggal WIB perangkat untuk tampilan, dibaca ulang tiap 60 detik
     speech/recorder.ts              getUserMedia + AudioWorklet
     speech/engine-client.ts         Pembungkus komunikasi dengan worker
     speech/model-cache.ts           Unduh + simpan model di Cache Storage
@@ -193,6 +196,7 @@ Aturan:
 | `totalReadings` | number | |
 | `streak` | `{ current, best, lastActiveDate: "YYYY-MM-DD" \| null, since: "YYYY-MM-DD" \| null }` | tanggal WIB |
 | `activeRun` | `{ runId, levelId, startedAt } \| null` | hanya satu run aktif per pemain |
+| `lastCompletedRun` | `{ runId, result } \| null` | run terakhir yang selesai; `result` = body 200 `complete` persis. Hanya yang terakhir disimpan (dokumen lama boleh belum punya field ini) |
 | `createdAt`, `updatedAt` | Timestamp | |
 
 **`nicknames/{nicknameLower}`**: `{ uid, createdAt }`. Menjamin nickname unik. Tidak bisa dibaca klien.
@@ -240,13 +244,16 @@ Semua endpoint:
 
   | Kode | Status | Kapan |
   |---|---|---|
-  | `UNAUTHENTICATED` | 401 | header `Authorization` tidak ada, atau ID token tidak valid |
+  | `UNAUTHENTICATED` | 401 | header `Authorization` tidak ada, atau ID token tidak valid (galat `auth/*` dari `verifyIdToken`; galat lain, misalnya server kunci Google tidak terjangkau, menjadi `INTERNAL`) |
   | `INVALID_REQUEST` | 400 | input gagal validasi `zod` (misalnya `levelId` bukan bilangan bulat 1–20, `runId` bukan UUID) |
   | `TRIAL_LIMIT` | 403 | tamu meminta level di atas 3 |
   | `LEVEL_LOCKED` | 403 | level sebelumnya belum selesai |
   | `RUN_NOT_FOUND` | 404 | `runId` bukan `activeRun` saat ini, atau run sudah kedaluwarsa |
   | `TOO_FAST` | 422 | durasi run di bawah batas wajar |
   | `INTERNAL` | 500 | galat tak terduga; detailnya tidak dikirim ke klien |
+
+  Galat tak terduga dicatat di log server dengan `logRouteError(route, err)` (`src/lib/api/errors.ts`): hanya rute, `name`,
+  dan `message` galat. Body request, token, dan data pemain tidak pernah dicatat.
 - Memakai runtime Node.js. Karena `cacheComponents` aktif, Route Handler **tidak** menulis
   `export const runtime = "nodejs"` (Next 16 menolaknya); Node.js sudah menjadi bawaan.
 - Memakai transaksi Firestore untuk setiap perubahan yang menyentuh lebih dari satu dokumen.
@@ -267,7 +274,8 @@ Klien                                   Server
  │                                       users.activeRun = {runId, levelId, startedAt: now}
  │ ◀──────────────────────── {runId}
  │ (pemain membaca, worker menghitung)
- │ POST /api/runs/{runId}/complete ────▶ activeRun cocok?           → RUN_NOT_FOUND
+ │ POST /api/runs/{runId}/complete ────▶ runId = lastCompletedRun.runId? → body 200 yang tersimpan, tanpa perubahan
+ │                                       activeRun cocok?           → RUN_NOT_FOUND
  │                                       elapsed = now − startedAt
  │                                       elapsed < Σ(repeat × minMsPerRep) → TOO_FAST
  │                                       elapsed > 3 jam            → RUN_NOT_FOUND (kedaluwarsa)
@@ -293,6 +301,14 @@ Bentuk request dan respons (kode: `src/app/api/runs/route.ts` dan `src/app/api/r
 - `nextLevelUnlocked` = level berikutnya ada dan `canStartLevel(berikutnya, levelSelesai, isGuest) === "ok"`. Jadi tamu
   yang menyelesaikan Lv 3 menerima `false`.
 - Run kedaluwarsa (> 3 jam) dihapus dari `activeRun` dan tidak dihitung. `TOO_FAST` membiarkan `activeRun` tetap ada.
+- `complete` idempoten untuk run terakhir: transaksi yang berhasil menyimpan `lastCompletedRun = { runId, result }`
+  (`result` = body 200 persis). Complete kedua dengan `runId` yang sama mengembalikan hasil yang sama (200) tanpa
+  menghitung dua kali: level, `totalReadings`, streak, leaderboard, dan `updatedAt` tidak berubah. Ini membuat "Coba
+  kirim lagi" aman ketika respons pertama hilang. `runId` lain yang tidak dikenal atau sudah lewat (termasuk run yang
+  selesai sebelum run terakhir) tetap `RUN_NOT_FOUND`.
+- Di layar main, kegagalan `complete` selain `TOO_FAST` dan `RUN_NOT_FOUND` (misalnya `NETWORK`, `INTERNAL`, halaman
+  galat gateway 5xx, `UNAUTHENTICATED`) menawarkan "Coba kirim lagi" dengan `runId` yang sama. `TOO_FAST` menawarkan
+  "Ulangi"; `RUN_NOT_FOUND` menawarkan "Mulai lagi".
 - Kedua handler mengekspor fungsi inti `startRun(req, now)` dan `completeRun(req, runId, now)`; `POST` memanggilnya
   dengan `new Date()`, sehingga tes emulator bisa menyuntikkan waktu.
 
@@ -366,6 +382,10 @@ Streak yang sudah putus tidak boleh tetap tampil tinggi di leaderboard. Ada dua 
    Catatan: cron di Vercel Hobby hanya dijamin jalan di dalam jam yang dijadwalkan.
 2. **Pengaman saat tampil**: klien dan `GET /api/leaderboard/me` menganggap streak 0 kalau `lastActiveDate < kemarin`
    (WIB), dan baris seperti itu dipindahkan ke bawah.
+
+Streak yang tersimpan selalu diputuskan server (jam server, WIB); tampilan streak dan ajakan "supaya streak tidak
+putus" di klien memakai jam perangkat (`useWibToday()`, dibaca ulang tiap 60 detik dan saat tab tampil lagi, jadi
+berganti pada 00.00 WIB), sehingga jam HP yang salah hanya memengaruhi tampilan.
 
 Query leaderboard di klien: `orderBy currentStreak desc, totalReadings desc, streakSince asc, limit 50`.
 `GET /api/leaderboard/me` menghitung peringkat dengan count aggregation:

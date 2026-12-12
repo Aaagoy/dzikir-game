@@ -1,12 +1,18 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 
-type FirebaseClient = { app: FirebaseApp; auth: Auth; db: Firestore };
+// Firestore lives in ./firestore so pages that only need auth (every page, via AuthProvider) do not load its SDK.
+
+type FirebaseClient = {
+  app: FirebaseApp;
+  auth: Auth;
+  /** True when this app was created here with emulators on: Firestore must then connect to its emulator once. */
+  emulators: boolean;
+};
 
 let cached: FirebaseClient | null = null;
 
-/** Lazy browser-only Firebase client. */
+/** Lazy browser-only Firebase client (app + auth). */
 export function getFirebase(): FirebaseClient {
   if (typeof window === "undefined") {
     throw new Error("getFirebase() can only be used in the browser");
@@ -30,13 +36,11 @@ export function getFirebase(): FirebaseClient {
   const fresh = getApps().length === 0;
   const app = fresh ? initializeApp(config) : getApp();
   const auth = getAuth(app);
-  const db = getFirestore(app);
 
   if (fresh && useEmulators) {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-    connectFirestoreEmulator(db, "127.0.0.1", 8085);
   }
 
-  cached = { app, auth, db };
+  cached = { app, auth, emulators: fresh && useEmulators };
   return cached;
 }

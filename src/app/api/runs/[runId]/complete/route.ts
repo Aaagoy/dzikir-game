@@ -3,11 +3,11 @@ import { z } from "zod";
 
 import { getLevel, levelTotalReadings } from "@/content/levels";
 import { verifyRequest } from "@/lib/api/auth";
-import { apiError } from "@/lib/api/errors";
-import { completedLevelIds, type LevelProgress, type UserDoc } from "@/lib/api/user-doc";
+import { apiError, logRouteError } from "@/lib/api/errors";
+import { completedLevelIds, type CompleteResponse, type LevelProgress, type UserDoc } from "@/lib/api/user-doc";
 import { getAdmin } from "@/lib/firebase/admin";
 import { validateRunDuration } from "@/lib/game/run-validation";
-import { nextStreak, type Streak } from "@/lib/game/streak";
+import { nextStreak } from "@/lib/game/streak";
 import { canStartLevel } from "@/lib/game/unlock";
 import { toWibDate } from "@/lib/time/wib";
 
@@ -15,11 +15,12 @@ import { toWibDate } from "@/lib/time/wib";
 
 const RunId = z.uuid();
 
-type CompleteResult =
-  | { kind: "ok"; streak: Streak; totalReadings: number; nextLevelUnlocked: boolean }
-  | { kind: "RUN_NOT_FOUND" | "TOO_FAST" };
+type CompleteResult = { kind: "ok"; body: CompleteResponse } | { kind: "RUN_NOT_FOUND" | "TOO_FAST" };
 
-/** Completes the active run `runId` at server time `now`: counts readings, updates streak and leaderboard. */
+/**
+ * Completes the active run `runId` at server time `now`: counts readings, updates streak and leaderboard.
+ * Idempotent for the latest completed run: repeating it returns the stored response and changes nothing.
+ */
 export async function completeRun(req: Request, runId: string, now: Date): Promise<Response> {
   try {
     const user = await verifyRequest(req);
@@ -34,6 +35,8 @@ export async function completeRun(req: Request, runId: string, now: Date): Promi
       const snap = await tx.get(ref);
       if (!snap.exists) return { kind: "RUN_NOT_FOUND" };
       const doc = snap.data() as UserDoc;
+      // The player resends when the first response was lost: answer the same, count nothing twice.
+      if (doc.lastCompletedRun?.runId === runId) return { kind: "ok", body: doc.lastCompletedRun.result };
       const run = doc.activeRun;
       const level = run && run.runId === runId ? getLevel(run.levelId) : undefined;
       if (!run || !level) return { kind: "RUN_NOT_FOUND" };
@@ -56,7 +59,19 @@ export async function completeRun(req: Request, runId: string, now: Date): Promi
       const totalReadings = doc.totalReadings + levelTotalReadings(level);
       const streak = nextStreak(doc.streak, toWibDate(now));
 
-      tx.update(ref, { [`levels.${key}`]: progress, totalReadings, streak, activeRun: null, updatedAt: ts });
+      const completed = [...completedLevelIds(doc.levels), level.id];
+      const nextId = level.id + 1;
+      const nextLevelUnlocked = getLevel(nextId) !== undefined && canStartLevel(nextId, completed, user.isGuest) === "ok";
+      const body: CompleteResponse = { streak, totalReadings, nextLevelUnlocked };
+
+      tx.update(ref, {
+        [`levels.${key}`]: progress,
+        totalReadings,
+        streak,
+        activeRun: null,
+        lastCompletedRun: { runId, result: body },
+        updatedAt: ts,
+      });
 
       if (!user.isGuest && !doc.isAnonymous && doc.nickname && !doc.hideFromLeaderboard) {
         tx.set(boardRef, {
@@ -70,23 +85,19 @@ export async function completeRun(req: Request, runId: string, now: Date): Promi
         });
       }
 
-      const completed = [...completedLevelIds(doc.levels), level.id];
-      const nextId = level.id + 1;
-      const nextLevelUnlocked = getLevel(nextId) !== undefined && canStartLevel(nextId, completed, user.isGuest) === "ok";
-      return { kind: "ok", streak, totalReadings, nextLevelUnlocked };
+      return { kind: "ok", body };
     });
 
     switch (result.kind) {
-      case "ok": {
-        const { streak, totalReadings, nextLevelUnlocked } = result;
-        return Response.json({ streak, totalReadings, nextLevelUnlocked });
-      }
+      case "ok":
+        return Response.json(result.body);
       case "TOO_FAST":
         return apiError("TOO_FAST", "Level selesai terlalu cepat. Ulangi dengan bacaan yang wajar.");
       case "RUN_NOT_FOUND":
         return apiError("RUN_NOT_FOUND", "Sesi main tidak ditemukan atau sudah berakhir. Mulai lagi levelnya.");
     }
-  } catch {
+  } catch (err) {
+    logRouteError("POST /api/runs/{runId}/complete", err);
     return apiError("INTERNAL", "Terjadi kesalahan di server. Coba lagi sebentar lagi.");
   }
 }

@@ -33,6 +33,8 @@ export type PlayEvent =
   | { type: "retry" };
 
 const BLOCKING_CODES: readonly string[] = ["TRIAL_LIMIT", "LEVEL_LOCKED"];
+/** Complete failures a resend cannot fix: the run itself was refused. Every other failure may be resent (R9). */
+export const NO_RESEND_CODES: readonly string[] = ["TOO_FAST", "RUN_NOT_FOUND"];
 
 export function initialPlayState(level: Level): PlayState {
   return {
@@ -73,7 +75,10 @@ export function playReducer(state: PlayState, event: PlayEvent): PlayState {
     case "complete-failed":
       return state.phase === "finishing" ? { ...state, phase: "failed", errorCode: event.code } : state;
     case "complete-retry":
-      return state.phase === "failed" && state.runId !== null && state.errorCode === "NETWORK"
+      return state.phase === "failed" &&
+        state.runId !== null &&
+        state.errorCode !== null &&
+        !NO_RESEND_CODES.includes(state.errorCode)
         ? { ...state, phase: "finishing", errorCode: null }
         : state;
     case "hit":

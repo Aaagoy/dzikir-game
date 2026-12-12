@@ -20,9 +20,17 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
 import { apiPost, type ApiResult } from "@/lib/api/client";
+import { SignInError } from "@/lib/firebase/auth-errors";
 import { useAuth } from "@/lib/firebase/auth-provider";
 import { usePlayer } from "@/lib/firebase/use-player";
-import { initialPlayState, playReducer, type CompleteResult, type PlayEvent, type PlayState } from "@/lib/game/play-machine";
+import {
+  initialPlayState,
+  NO_RESEND_CODES,
+  playReducer,
+  type CompleteResult,
+  type PlayEvent,
+  type PlayState,
+} from "@/lib/game/play-machine";
 import { displayStreak } from "@/lib/game/streak";
 import { TRIAL_MAX_LEVEL } from "@/lib/game/unlock";
 import { MODEL_URL } from "@/lib/speech/config";
@@ -32,7 +40,7 @@ import { isModelCached } from "@/lib/speech/model-cache";
 import type { FromWorker } from "@/lib/speech/protocol";
 import { createRecorder } from "@/lib/speech/recorder";
 import { checkSupport, type UnsupportedReason } from "@/lib/speech/support";
-import { toWibDate } from "@/lib/time/wib";
+import { useWibToday } from "@/lib/time/use-wib-today";
 
 /** Download size shown before the first start (the int8 model is ~66 MB; rounded up for the prompt). */
 const MODEL_SIZE_MB = 69;
@@ -61,6 +69,11 @@ const UNSUPPORTED_TEXT: Record<UnsupportedReason, string> = {
 const MIC_DENIED_TEXT =
   "Mikrofon tidak diizinkan. Di komputer, klik ikon gembok di sebelah kiri alamat situs dan izinkan Mikrofon. Di Android, buka menu Chrome, Setelan, Setelan situs, Mikrofon. Lalu muat ulang halaman ini.";
 
+/** Client-side code: no user, and signing in as a guest failed again (`getIdToken` threw `SignInError`). */
+const SIGN_IN_FAILED = "SIGN_IN_FAILED";
+/** Same words as the map's sign-in failure: only a reload helps. */
+const SIGN_IN_FAILED_TEXT = "Tidak bisa masuk sebagai tamu. Periksa koneksi internet, lalu muat ulang halaman.";
+
 const START_ERROR_TEXT: Record<string, string> = {
   NETWORK: "Tidak ada koneksi. Periksa internet, lalu coba lagi.",
   UNAUTHENTICATED: "Sesi tamu belum siap. Muat ulang halaman, lalu coba lagi.",
@@ -71,8 +84,10 @@ const COMPLETE_ERROR_TEXT: Record<string, string> = {
   TOO_FAST: "Bacaanmu terlalu cepat untuk dihitung. Coba ulangi dengan tenang.",
   RUN_NOT_FOUND: "Sesi level ini sudah tidak berlaku. Mulai lagi, ya.",
   NETWORK: "Hasilmu belum terkirim karena tidak ada koneksi. Periksa internet, lalu kirim lagi.",
+  UNAUTHENTICATED: "Hasilmu belum terkirim karena sesi tamu belum siap. Coba kirim lagi.",
 };
-const COMPLETE_ERROR_FALLBACK = "Terjadi gangguan saat menyimpan hasil. Coba ulangi level ini.";
+/** Any other failure (INTERNAL, a gateway error page, ...): the server keeps the run, so resending is safe (R8, R9). */
+const COMPLETE_ERROR_FALLBACK = "Hasilmu belum tersimpan karena ada gangguan. Coba kirim lagi sebentar lagi.";
 
 const stepUnits = (step: LevelStep) => (step.segments ? step.segments.length : step.repeat);
 
@@ -124,8 +139,9 @@ function PlayLevel({ level }: { level: Level }) {
     latest.current = playReducer(latest.current, event);
     reactDispatch(event);
   }, []);
-  // False while the page is hidden (Next keeps left pages in <Activity mode="hidden">) or unmounted.
-  const shown = useRef(true);
+  // Bumped each time the page is hidden (Next keeps left pages in <Activity mode="hidden">) or unmounted. A start or
+  // model check lands only if no hide came between its begin and its answer, so an old answer never starts a level.
+  const generation = useRef(0);
 
   useLayoutEffect(() => {
     live.current = { done: state.done, reduceMotion };
@@ -176,9 +192,8 @@ function PlayLevel({ level }: { level: Level }) {
   // return would turn the mic on by itself with the old count, or resend a result that was already being sent.
   // A layout-effect cleanup runs before Activity hides the page (Next docs, "Preserving UI state").
   useLayoutEffect(() => {
-    shown.current = true;
     return () => {
-      shown.current = false;
+      generation.current += 1;
       clientRef.current?.dispose();
       clientRef.current = null;
       dispatch({ type: "retry" });
@@ -197,8 +212,8 @@ function PlayLevel({ level }: { level: Level }) {
       let token: string;
       try {
         token = await getIdToken();
-      } catch {
-        return { ok: false, error: { code: "NETWORK", message: "" } };
+      } catch (err) {
+        return { ok: false, error: { code: err instanceof SignInError ? SIGN_IN_FAILED : "NETWORK", message: "" } };
       }
       return apiPost<T>(path, body, token);
     },
@@ -231,17 +246,19 @@ function PlayLevel({ level }: { level: Level }) {
   }, [state.phase, state.runId, post, dispatch]);
 
   const beginRun = useCallback(async () => {
+    const gen = generation.current;
     dispatch({ type: "start" });
     const result = await post<{ runId: string }>("/api/runs", { levelId: level.id });
-    if (!shown.current) return; // left meanwhile: the level was reset; the server run simply expires
+    if (gen !== generation.current) return; // hidden meanwhile: the level was reset; the server run simply expires
     dispatch(result.ok ? { type: "run-started", runId: result.data.runId } : { type: "run-failed", code: result.error.code });
   }, [level.id, post, dispatch]);
 
   async function onStart() {
+    const gen = generation.current;
     setPreparing(true);
     const cached = await isModelCached(MODEL_URL);
+    if (gen !== generation.current) return; // hidden meanwhile: the hide already reset the screen
     setPreparing(false);
-    if (!shown.current) return;
     if (!cached) {
       setAskDownload(true);
       return;
@@ -269,7 +286,8 @@ function PlayLevel({ level }: { level: Level }) {
     void beginRun();
   }
 
-  const streak = player ? displayStreak(player.streak, toWibDate(new Date())) : undefined;
+  const today = useWibToday();
+  const streak = player && today ? displayStreak(player.streak, today) : undefined;
   const header = <HUD title={`Lv ${level.id} · ${level.title}`} backHref="/main" streak={streak} />;
 
   if (level.id > TRIAL_MAX_LEVEL && (!ready || isGuest)) {
@@ -447,6 +465,7 @@ function FailedPanel({
   onRestart(): void;
 }) {
   const code = state.errorCode ?? "";
+  if (code === SIGN_IN_FAILED) return <Toast kind="error">{SIGN_IN_FAILED_TEXT}</Toast>;
   if (state.runId === null) {
     // POST /api/runs failed: nothing started on the server yet.
     return (
@@ -462,7 +481,7 @@ function FailedPanel({
   return (
     <>
       <Toast kind="error">{COMPLETE_ERROR_TEXT[code] ?? COMPLETE_ERROR_FALLBACK}</Toast>
-      {code === "NETWORK" ? (
+      {!NO_RESEND_CODES.includes(code) ? (
         <Button variant="primary" className="w-full" onClick={onRetrySend}>
           Coba kirim lagi
         </Button>

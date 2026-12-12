@@ -193,8 +193,9 @@ Status per Rencana 2 Task 4 (rinciannya di ARCHITECTURE §7.1):
 
 - **Sudah ditangani.** Batasi frekuensi pesan `level` dan `progress` (throttle) sebelum dipakai layar game.
   `progress` paling sering 200 ms ditambah pesan terakhir saat `loaded === total`; `level` paling sering 100 ms.
-- **Belum, untuk layar game (Rencana 2 Task 6).** Layar game menyaring kejadian `hit`/`segment`/`step-done`
-  berdasarkan `stepId` langkah yang sedang tampil (halaman debug sudah melakukannya).
+- **Sudah ditangani (Rencana 2 Task 6 dan 8).** Layar game menyaring kejadian `hit`/`segment`/`step-done`
+  berdasarkan `stepId` langkah yang sedang tampil: reducer `playReducer` (`src/lib/game/play-machine.ts`) mengabaikan
+  kejadian dengan `stepId` lain, juga yang tiba sebelum React sempat render ulang (halaman debug sudah melakukannya).
 - **Sudah ditangani.** `start()` kedua saat getUserMedia masih berjalan diabaikan klien. Kalau layar game bisa
   berganti step di saat itu, simpan argumen terakhir sebagai pending. Sekarang argumen `start()` terakhir dipakai begitu
   mic menyala.
