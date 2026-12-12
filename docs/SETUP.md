@@ -1,0 +1,161 @@
+# Setup
+
+Langkah menyiapkan proyek dari nol sampai deploy. Bagian yang hanya bisa dilakukan pemilik (membuat akun, kunci
+rahasia, dan repo) ditandai **[pemilik]**.
+
+## 0. Prasyarat
+
+- Node.js LTS terbaru (minimal 22) dan npm.
+- Java 21 atau lebih baru, untuk Firebase Emulator.
+- Firebase CLI: `npm i -g firebase-tools`, lalu `firebase login` **[pemilik]**.
+- Akun Google untuk Firebase, dan akun Vercel **[pemilik]**.
+- Browser untuk uji mic: Chrome/Edge terbaru. Untuk uji iPhone dibutuhkan HTTPS (pakai deploy preview Vercel).
+
+## 1. Repo
+
+**[pemilik]** Buat repo git sendiri. Agen AI tidak boleh `git init` atau commit tanpa diminta.
+
+`.gitignore` minimal harus memuat:
+
+```
+node_modules/
+.next/
+.env*
+!.env.example
+public/models/
+public/ort/
+eval-audio/
+.superpowers/
+firebase-debug.log
+firestore-debug.log
+*.local
+```
+
+## 2. Membuat proyek Next.js
+
+Proyek dibuat di folder ini (`projek-jariyah`), yang sudah berisi `docs/`:
+
+```
+npx create-next-app@latest . --ts --tailwind --eslint --app --src-dir --import-alias "@/*" --use-npm
+```
+
+Kalau `create-next-app` menolak karena folder tidak kosong, buat dulu di folder sementara, lalu pindahkan isinya ke sini
+tanpa menimpa `docs/`, `AGENTS.md`, dan `CLAUDE.md`.
+
+Dependensi:
+
+```
+npm i firebase @tilawa/core onnxruntime-web motion zod wasm-feature-detect server-only
+npm i firebase-admin
+npm i -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/jest-dom @firebase/rules-unit-testing onnxruntime-node
+```
+
+Script di `package.json`:
+
+| Script | Isi |
+|---|---|
+| `dev` | `next dev` |
+| `predev` / `prebuild` | `node scripts/download-model.mjs` |
+| `postinstall` | `node scripts/copy-ort.mjs` |
+| `build` / `start` | `next build` / `next start` |
+| `lint` | `eslint .` |
+| `test` | `vitest run` (unit) |
+| `test:emu` | `firebase emulators:exec --only auth,firestore "vitest run --project emulator"` |
+| `emulators` | `firebase emulators:start --only auth,firestore` |
+
+## 3. Firebase **[pemilik]**
+
+1. Buka https://console.firebase.google.com, lalu buat proyek baru (Google Analytics tidak perlu). Paket tetap **Spark**.
+2. **Authentication → Sign-in method**: aktifkan **Anonymous**, **Email/Password**, dan **Google**.
+3. **Authentication → Settings**: aktifkan *Email enumeration protection*. Domain Vercel ditambahkan ke
+   *Authorized domains* nanti setelah deploy (langkah 7).
+4. **Firestore Database → Create database**: mode *production*, lokasi **`asia-southeast2` (Jakarta)**.
+   Lokasi tidak bisa diganti setelah dibuat.
+5. **Project settings → General → Your apps → Web app**: daftarkan web app, lalu salin konfigurasinya ke `.env.local` (langkah 4).
+6. **Project settings → Service accounts → Generate new private key**: unduh JSON-nya. File ini **rahasia**.
+   Jangan masukkan ke repo dan jangan kirim ke agen AI. Salin isinya ke env sendiri.
+7. Di folder proyek: `firebase use --add` lalu pilih proyek tadi (membuat `.firebaserc`).
+
+Tidak perlu mengaktifkan Firebase Storage, Functions, atau Hosting.
+
+## 4. Variabel lingkungan
+
+Buat `.env.example` di repo (tanpa nilai), lalu `.env.local` (dengan nilai, tidak di-commit):
+
+```
+# Firebase klien (aman dipublikasikan)
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+
+# Firebase admin (RAHASIA, server saja)
+FIREBASE_ADMIN_PROJECT_ID=
+FIREBASE_ADMIN_CLIENT_EMAIL=
+FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+
+# Vercel Cron (RAHASIA, string acak panjang)
+CRON_SECRET=
+
+# Opsional: lokasi model kalau tidak disajikan dari /models (lihat ARCHITECTURE §7.3)
+NEXT_PUBLIC_MODEL_URL=
+
+# Pengembangan lokal dengan emulator
+NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
+```
+
+`FIREBASE_ADMIN_PRIVATE_KEY` disimpan dengan `\n` literal, lalu diubah kembali menjadi baris baru di `admin.ts`.
+
+## 5. Model suara dan onnxruntime
+
+- `npm install` otomatis menjalankan `copy-ort.mjs`, yang menyalin file WASM ke `public/ort/`.
+- `npm run dev` / `npm run build` otomatis menjalankan `download-model.mjs`, yang mengunduh
+  `zipformer_a0w_ep1_a05.int8.onnx` (±66 MB) dari release Tilawa `zipformer-a0w-ep1-a0.5` ke `public/models/`.
+  Kalau file sudah ada, langkah ini dilewati.
+- Lisensi model **NPL-1.2 (non-komersial)**: situs harus tetap gratis, tanpa iklan dan fitur berbayar. Tulis keterangan
+  lisensinya di halaman Tentang.
+- Sumber: paket npm `@tilawa/core` (https://github.com/yazinsai/tilawa), dan model dari
+  https://github.com/yazinsai/tilawa/releases/download/zipformer-a0w-ep1-a0.5/zipformer_a0w_ep1_a05.int8.onnx
+- **Produksi tidak menyajikan model dari Vercel** (batas bandwidth). Pilih sumber model sesuai ARCHITECTURE §7.3,
+  lalu isi `NEXT_PUBLIC_MODEL_URL`. Kalau memilih Hugging Face: **[pemilik]** buat akun gratis di https://huggingface.co,
+  buat repo model publik, lalu unggah file model beserta file lisensi NPL-1.2 dan atribusi Tilawa.
+
+## 6. Firestore Rules, index, dan emulator
+
+File di repo:
+- `firestore.rules`: lihat ARCHITECTURE §5.4.
+- `firestore.indexes.json`: index leaderboard (ARCHITECTURE §5.3).
+- `firebase.json`: konfigurasi emulator (auth: 9099, firestore: 8080, UI: 4000) dan path rules/index.
+
+Pengembangan lokal:
+
+```
+npm run emulators      # terminal 1
+npm run dev            # terminal 2, dengan NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
+```
+
+Deploy rules dan index ke proyek asli **[pemilik]**: `firebase deploy --only firestore:rules,firestore:indexes`.
+
+## 7. Deploy ke Vercel **[pemilik]**
+
+1. Import repo di https://vercel.com/new (framework terdeteksi otomatis sebagai Next.js).
+2. Isi semua env dari langkah 4 kecuali `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`, untuk Production dan Preview.
+3. `vercel.json`:
+   ```json
+   { "crons": [{ "path": "/api/cron/reset-streaks", "schedule": "5 17 * * *" }] }
+   ```
+   (17.05 UTC = 00.05 WIB. Vercel mengirim `Authorization: Bearer $CRON_SECRET` secara otomatis.)
+4. Setelah deploy, tambahkan domain `*.vercel.app` (dan domain sendiri kalau ada) ke Firebase
+   *Authentication → Settings → Authorized domains*.
+5. Cek: halaman terbuka, login tamu berjalan, model terunduh (langkah 5), dan level 1 bisa dimainkan dengan mic.
+
+## 8. Pemeriksaan rutin sebelum menyerahkan pekerjaan
+
+```
+npm run lint
+npm test
+npm run test:emu
+npm run build
+```
+
+Ditambah uji manual sesuai daftar PRD §7, di HP asli, untuk perubahan yang menyentuh pengenal suara atau layar main.

@@ -1,0 +1,154 @@
+# Design System
+
+Dokumen induk: [docs/superpowers/specs/2026-12-12-game-dzikir-design.md](superpowers/specs/2026-12-12-game-dzikir-design.md).
+Mockup awal ketiga gaya (referensi suasana, bukan desain final): `.superpowers/brainstorm/1583-1797034517/content/gaya-visual.html`.
+
+## 1. Prinsip
+
+1. **Khusyuk dulu, baru seru.** Lafal dzikir selalu jadi elemen terbesar dan paling jelas di layar main.
+   Hiasan tidak boleh bersaing dengannya.
+2. **Satu sistem, tiga suasana.** Tata letak, komponen, dan ukuran sama di semua tema. Yang berganti hanya token
+   (warna, bentuk sudut, bayangan, font judul, ilustrasi).
+3. **Tenang dalam gerak.** Gerakan menandai kemajuan (karakter maju, hitungan naik), bukan sekadar hiasan.
+4. **Terbaca untuk semua.** Kontras WCAG AA, teks fungsional minimal 12 px, dan lafal Arab minimal 36 px di layar main.
+5. **HP lebih dulu.** Rancang untuk lebar 360–430 px. Desktop memakai kolom tengah maksimal 480 px untuk layar main.
+
+## 2. Tema
+
+| Tema | Suasana | Karakter | Penanda finis |
+|---|---|---|---|
+| **Langit Fajar** (`fajar`) | Langit pagi peach ke toska, ilustrasi datar, awan lembut | Pesawat kertas | Siluet masjid |
+| **Malam Berbintang** (`malam`) | Biru tua, bintang, bulan sabit, aksen emas lentera, pola geometris samar | Pesawat dengan jejak cahaya emas | Bintang |
+| **Arcade Pixel** (`arcade`) | Retro pixel, warna cerah, garis tepi tebal, bayangan kotak | Pesawat pixel | Bendera finis |
+
+Mode **Otomatis** (default) memakai `fajar` pada 04.30–17.59 dan `malam` pada 18.00–04.29, menurut jam HP.
+`arcade` punya varian `day` dan `night` yang juga mengikuti jam HP.
+Karakter sengaja berupa benda, bukan makhluk bernyawa.
+
+## 3. Token warna
+
+Ditulis sebagai CSS variables di `src/app/globals.css`, dan dipetakan ke Tailwind 4 lewat `@theme inline`
+(misalnya `bg-surface`, `text-ink`, `text-accent`). Komponen **hanya** boleh memakai token, tidak boleh memakai hex langsung.
+
+| Token | Fajar | Malam | Arcade · day | Arcade · night |
+|---|---|---|---|---|
+| `--sky-top` | `#FDE4CF` | `#2B3A6B` | `#5EC8F2` | `#1B2A6B` |
+| `--sky-mid` | `#F9C9A8` | `#141C3A` | `#5EC8F2` | `#1B2A6B` |
+| `--sky-bottom` | `#BFE3E0` | `#0B1026` | `#5EC8F2` | `#1B2A6B` |
+| `--ground` | (tidak ada) | (tidak ada) | `#6BD06B` | `#2F6B3A` |
+| `--surface` | `#FFF8F0` | `#18214A` | `#FFFFFF` | `#10163A` |
+| `--surface-border` | `#EAD9C8` | `#2E3A6E` | `#1D1D1D` | `#000000` |
+| `--ink` (teks utama) | `#33313F` | `#F4E7C5` | `#1D1D1D` | `#FFFFFF` |
+| `--ink-muted` | `#54505F` | `#C9BFA5` | `#3A3A3A` | `#D0D4F0` |
+| `--accent` | `#A03E27` | `#F6D98B` | `#FFE14D` | `#FFE14D` |
+| `--on-accent` | `#FFFFFF` | `#1A1530` | `#1D1D1D` | `#1D1D1D` |
+| `--track` | `#F3E3D6` | `#2A3566` | `#1D1D1D` | `#000000` |
+| `--track-fill` | `#D2643F` | `#E2B85C` | `#FFE14D` | `#FFE14D` |
+| `--success` | `#2F7D5B` | `#7BD3A8` | `#1F8A3B` | `#7BE38F` |
+| `--danger` | `#B42318` | `#FF8A80` | `#C62828` | `#FF8A80` |
+| `--focus-ring` | `#33313F` | `#F6D98B` | `#1D1D1D` | `#FFE14D` |
+
+Hasil cek kontras (rasio WCAG):
+- **Fajar:** ink di atas langit 8,4–10,4; ink-muted di atas langit 5,2; accent di atas surface 5,1+; putih di atas accent 6,5.
+  Accent di atas langit hanya 4,3–4,8, jadi **teks accent berukuran kecil hanya boleh di atas `--surface`**. Di atas langit,
+  accent hanya untuk teks besar (≥ 24 px tebal) seperti angka hitungan.
+- **Malam:** semua pasangan ≥ 8,4.
+- **Arcade:** ink di atas langit siang 8,9. **Angka hitungan di Arcade siang memakai `--ink`, bukan putih** (putih hanya 1,9).
+
+Setiap perubahan token wajib dicek ulang kontrasnya.
+
+## 4. Tipografi
+
+| Peran | Font | Catatan |
+|---|---|---|
+| UI dan teks | **Plus Jakarta Sans** | `next/font/google`, OFL |
+| Lafal Arab | **Scheherazade New** | OFL, jelas untuk harakat lengkap. `lang="ar" dir="rtl"` |
+| Judul di tema Arcade | **Silkscreen** | Hanya untuk judul dan HUD. Teks panjang tetap memakai Plus Jakarta Sans |
+
+Skala (px): `12 · 14 · 16 · 20 · 24 · 32 · 40`. Lafal Arab: `36` (kartu), `44` (layar main, default), `56` (layar lebar).
+Tinggi baris Arab 1,6 supaya harakat tidak bertabrakan. Minimal 12 px untuk teks fungsional apa pun.
+
+## 5. Bentuk, jarak, bayangan
+
+| Token | Fajar | Malam | Arcade |
+|---|---|---|---|
+| `--radius-card` | 20 px | 16 px | 0 |
+| `--radius-control` | 999 px (pil) | 12 px | 0 |
+| `--border-width` | 1 px | 1 px | 3 px |
+| `--shadow-card` | `0 6px 20px rgb(51 49 63 / .10)` | `0 6px 20px rgb(0 0 0 / .35)` | `4px 4px 0 var(--surface-border)` |
+
+Jarak berbasis 4 px (skala bawaan Tailwind). Area sentuh minimal 44×44 px.
+Efek cahaya (glow) **hanya** boleh di tema Malam untuk jejak pesawat dan isi garis progres. Ini bagian dari konsep tema,
+bukan hiasan umum.
+
+## 6. Tata letak layar main
+
+```
+┌──────────────────────────────┐
+│ ← Lv 1 · Subhanallah   🔥 4  │  HUD: kembali, judul level, streak
+│                              │
+│   (langit + hiasan tema)     │
+│                              │
+│  ✈ ━━━━━━━━━░░░░░░░░░░  🏁   │  Lintasan: karakter di atas garis progres
+│                              │
+│        سُبْحَانَ اللّٰهِ          │  Lafal Arab 44 px (penggalan aktif disorot)
+│         Subhanallah          │  Latin 16 px
+│       Maha Suci Allah        │  Arti 14 px, ink-muted
+│                              │
+│           12 / 33            │  Hitungan 40 px tebal, aria-live
+│   [ ● Mendengarkan… ] [ ❚❚ ] │  Indikator mic (bergetar ikut rms) + jeda
+└──────────────────────────────┘
+```
+
+- Level multi-bagian: di atas lafal ada label bagian ("Bagian 2 dari 2 · Tahlil penyempurna").
+- Bacaan panjang: semua penggalan tampil dalam daftar yang bisa digulir. Penggalan aktif berwarna `--ink`,
+  yang sudah lewat diberi centang, dan yang belum berwarna `--ink-muted`.
+
+## 7. Komponen
+
+| Komponen | Keadaan / varian | Catatan |
+|---|---|---|
+| `Button` | primary (accent), secondary (surface), ghost; disabled; loading | Arcade: sudut 0, border 3 px, bayangan kotak yang "turun" saat ditekan |
+| `Card` | default, highlighted | |
+| `HUD` | dengan/tanpa streak | Streak memakai ikon api SVG, bukan emoji |
+| `LevelMap` / `LevelNode` | locked (gembok), trial-locked (gembok + "Daftar"), open, completed (centang + ikon buku funfact), current (berdenyut pelan) | Dikelompokkan per bab, dengan judul bab |
+| `ProgressTrack` + `Character` | per tema | Karakter maju `index / total` dari lebar lintasan |
+| `DzikirDisplay` | single, multi-step, segmented | |
+| `Counter` | normal, selesai | `aria-live="polite"`, diumumkan tiap 1 bacaan untuk target ≤ 33, dan tiap 10 untuk target lebih besar |
+| `MicIndicator` | idle, downloading (persen), loading-model, listening (ikut rms), paused, denied, unsupported, error | Teks status selalu ada, bukan cuma warna |
+| `ModelDownloadDialog` | info ukuran + peringatan kuota → progres → selesai | |
+| `FunfactCard` | normal, dengan catatan "target game" | Isi: judul, faedah, rujukan (kecil), tombol lanjut/ulangi |
+| `TrialGate` | ajakan daftar setelah Lv 3 / di Lv 4 | "Progres kamu ikut tersimpan" |
+| `ThemePicker` | 4 pilihan dengan pratinjau mini | Tamu juga bisa |
+| `Avatar` | foto, default (inisial di atas warna tema) | |
+| `CooldownButton` | aktif, terkunci + tanggal tersedia | |
+| `LeaderboardRow` | biasa, "kamu", top 3 | |
+| `Toast` | info, sukses, error | |
+
+## 8. Gerak
+
+| Momen | Animasi | Durasi |
+|---|---|---|
+| Bacaan dikenali | Karakter maju dengan spring, hitungan "naik" sedikit, getar 15 ms | 300 ms |
+| Penggalan selesai | Centang muncul, sorotan pindah ke penggalan berikutnya | 250 ms |
+| Finis | Karakter melewati penanda finis, lalu kartu funfact muncul dari bawah | 600 ms + 300 ms |
+| Ganti tema (Otomatis) | Crossfade warna langit | 1.200 ms |
+| Level baru terbuka | Gembok terbuka di peta | 400 ms |
+
+Kalau `prefers-reduced-motion: reduce`: tanpa perpindahan dan pantulan. Karakter langsung pindah posisi, dan
+crossfade dipersingkat menjadi 150 ms. Getar tetap ada.
+
+## 9. Aksesibilitas
+
+- Lafal Arab memakai `lang="ar" dir="rtl"`. Latin dan arti selalu ditampilkan.
+- Fokus keyboard terlihat (`--focus-ring`, 2 px, offset 2 px).
+- Semua status mic punya teks. Warna tidak pernah jadi satu-satunya penanda.
+- Ikon hiasan memakai `aria-hidden`. Ikon yang berfungsi sebagai tombol diberi label.
+- Halaman bisa diperbesar sampai 200% tanpa terpotong.
+
+## 10. Aset
+
+- Ilustrasi dan ikon berupa SVG (inline atau `public/illustrations/<tema>/`), bukan emoji.
+- Setiap tema butuh: karakter, penanda finis, hiasan langit (awan, bintang/bulan, awan pixel), dan latar peta level.
+- Ikon UI: satu set ikon garis yang konsisten (misalnya Lucide, lisensi ISC).
+- Gaya pixel dibuat dengan SVG `shape-rendering="crispEdges"`, tidak memakai gambar raster yang diperbesar.

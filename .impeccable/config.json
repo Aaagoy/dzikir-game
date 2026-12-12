@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/1583-1797034517/content/gaya-visual.html"
+        ],
+        "createdAt": "2026-12-12T00:16:36.601Z",
+        "reason": "Claude: L45/L47 are decorative star glyphs (✦ ✧) in a throwaway brainstorm mockup, not functional text"
+      }
+    ]
+  }
+}

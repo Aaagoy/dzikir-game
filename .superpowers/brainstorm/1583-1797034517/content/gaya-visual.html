@@ -1,0 +1,89 @@
+<h2>Gaya visual game: mana yang paling pas?</h2>
+<p class="subtitle">Semua mockup menampilkan layar main Level 1 (Subhanallah, 12 dari 33). Yang dibandingkan cuma suasananya, bukan tata letak final. Klik salah satu.</p>
+
+<style>
+  .phone{width:250px;height:470px;border-radius:28px;overflow:hidden;position:relative;margin:0 auto;font-family:system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+  .hud{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;font-size:11px;font-weight:600}
+  .track{position:absolute;left:18px;right:18px;top:190px;height:4px;border-radius:4px}
+  .fill{height:100%;width:36%;border-radius:4px}
+  .plane{position:absolute;top:150px;left:31%;font-size:34px;transform:rotate(-8deg)}
+  .dz{position:absolute;bottom:92px;left:0;right:0;text-align:center}
+  .ar{font-size:30px;line-height:1.4}
+  .lat{font-size:12px;margin-top:2px}
+  .count{position:absolute;bottom:40px;left:0;right:0;text-align:center;font-size:26px;font-weight:800}
+  .mic{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:11px;font-weight:600}
+  .finish{position:absolute;top:166px;right:14px;font-size:22px}
+</style>
+
+<div class="cards">
+
+  <div class="card" data-choice="fajar" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="phone" style="background:linear-gradient(180deg,#fde4cf 0%,#f9c9a8 35%,#bfe3e0 100%);color:#3b3a4a">
+        <div class="hud"><span>Lv 1 · Subhanallah</span><span>🔥 4 hari</span></div>
+        <div style="position:absolute;top:70px;left:30px;width:70px;height:22px;background:#fff8;border-radius:20px"></div>
+        <div style="position:absolute;top:105px;right:40px;width:90px;height:26px;background:#fff9;border-radius:20px"></div>
+        <div style="position:absolute;top:250px;left:60px;width:60px;height:18px;background:#fff7;border-radius:20px"></div>
+        <div class="track" style="background:#ffffff88"><div class="fill" style="background:#e07a5f"></div></div>
+        <div class="plane">🕊️</div>
+        <div class="finish">🕌</div>
+        <div class="dz"><div class="ar">سُبْحَانَ اللّٰهِ</div><div class="lat">Subhanallah</div></div>
+        <div class="count" style="color:#e07a5f">12 / 33</div>
+        <div class="mic">● mendengarkan…</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. Langit Fajar</h3>
+      <p>Langit pagi bergradasi peach ke toska, ilustrasi datar dan lembut, burung atau pesawat kertas terbang menuju masjid. Kesannya tenang dan ramah untuk semua umur, cocok dengan suasana dzikir yang khusyuk.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="malam" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="phone" style="background:radial-gradient(circle at 70% 15%,#2b3a6b 0%,#141c3a 55%,#0b1026 100%);color:#f4e7c5">
+        <div class="hud"><span>Lv 1 · Subhanallah</span><span>🔥 4 hari</span></div>
+        <div style="position:absolute;top:40px;left:30px;font-size:8px;letter-spacing:22px;opacity:.8">✦ · ✧ · ✦</div>
+        <div style="position:absolute;top:80px;right:24px;font-size:26px">🌙</div>
+        <div style="position:absolute;top:120px;left:20px;font-size:7px;letter-spacing:30px;opacity:.6">✧ ✦ ✧ ✦</div>
+        <div class="track" style="background:#ffffff22"><div class="fill" style="background:linear-gradient(90deg,#d4a64a,#f6d98b);box-shadow:0 0 10px #f6d98b"></div></div>
+        <div class="plane">✈️</div>
+        <div class="finish">⭐</div>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:repeating-linear-gradient(45deg,#ffffff08 0 8px,transparent 8px 16px)"></div>
+        <div class="dz"><div class="ar" style="color:#f6d98b">سُبْحَانَ اللّٰهِ</div><div class="lat">Subhanallah</div></div>
+        <div class="count">12 / 33</div>
+        <div class="mic">● mendengarkan…</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. Malam Berbintang</h3>
+      <p>Langit malam biru tua dengan aksen emas seperti lentera, pesawat meninggalkan jejak cahaya, dan pola geometris Islami yang samar. Kesannya megah dan sakral, terasa seperti dzikir malam. Nyaman dipakai di ruangan gelap.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="arcade" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="phone" style="background:#5ec8f2;color:#1d1d1d;font-family:'Courier New',monospace">
+        <div class="hud" style="background:#1d1d1d;color:#ffe14d;padding:4px 6px;border-radius:4px"><span>LV1</span><span>🔥4</span></div>
+        <div style="position:absolute;top:80px;left:20px;width:56px;height:16px;background:#fff;box-shadow:8px 8px 0 #fff,16px 0 0 #fff"></div>
+        <div style="position:absolute;top:120px;right:30px;width:48px;height:14px;background:#fff;box-shadow:-8px 6px 0 #fff"></div>
+        <div class="track" style="background:#1d1d1d;height:10px;border-radius:0"><div class="fill" style="background:#ffe14d;border-radius:0"></div></div>
+        <div class="plane" style="transform:none">🛩️</div>
+        <div class="finish">🏁</div>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:70px;background:#6bd06b;border-top:6px solid #3c9a3c"></div>
+        <div class="dz" style="bottom:100px"><div class="ar">سُبْحَانَ اللّٰهِ</div><div class="lat" style="font-weight:700">SUBHANALLAH</div></div>
+        <div class="count" style="bottom:30px;color:#fff;text-shadow:3px 3px 0 #1d1d1d;z-index:2">12/33</div>
+        <div class="mic" style="z-index:2;color:#1d1d1d">● MIC ON</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. Arcade Pixel</h3>
+      <p>Gaya retro pixel dengan warna cerah dan huruf kotak-kotak. Paling terasa "game" dan seru untuk anak-anak dan remaja. Kekurangannya, nuansa khusyuknya paling tipis, dan bisa terasa terlalu main-main untuk bacaan dzikir.</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="section" style="margin-top:20px">
+  <p class="label">Yang sama di semua gaya</p>
+  <p>Lafal Arab besar dengan latinnya, penghitung bacaan, garis progres menuju garis finis, streak di pojok, dan indikator mic menyala. Karakter (burung, pesawat kertas, pesawat) bisa ditukar di gaya mana pun.</p>
+</div>

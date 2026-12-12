@@ -1,0 +1,449 @@
+# Arsitektur
+
+Dokumen induk: [docs/superpowers/specs/2026-12-12-game-dzikir-design.md](superpowers/specs/2026-12-12-game-dzikir-design.md).
+Kebutuhan produk: [docs/PRD.md](PRD.md).
+
+## 1. Gambaran
+
+```
+┌──────────────────────── Browser (HP pemain) ────────────────────────┐
+│  Next.js (React, App Router)                                        │
+│   ├─ UI + tema (data-theme di <html>)                               │
+│   ├─ Firebase Auth (anonim / email / Google)  → ID token            │
+│   ├─ Baca langsung Firestore: users/{uid} milik sendiri, leaderboard│
+│   └─ Mic → AudioWorklet → Web Worker                                │
+│               └─ onnxruntime-web (WASM) + @tilawa/core              │
+│                  model Zipformer (Cache Storage) → "bacaan ke-N"    │
+│                  ⚠ audio TIDAK PERNAH keluar dari worker ini        │
+└───────────────┬─────────────────────────────────────────────────────┘
+                │ fetch /api/*  (Authorization: Bearer <ID token>)
+┌───────────────▼──────────── Vercel (Next.js Route Handlers) ────────┐
+│  verifikasi token (firebase-admin) → validasi → transaksi Firestore │
+│  run level, streak (WIB, jam server), profil, merge tamu, cron      │
+└───────────────┬─────────────────────────────────────────────────────┘
+                │ firebase-admin
+┌───────────────▼───────────────┐
+│ Firestore (asia-southeast2)   │  Security Rules: klien hanya boleh BACA
+│ users, nicknames, leaderboard,│  dokumen sendiri + leaderboard.
+│ mergeTickets                  │  Semua TULIS lewat server.
+└───────────────────────────────┘
+```
+
+Prinsip:
+1. **Audio hanya ada di memori browser.** Yang keluar dari pengenal suara hanya kejadian "bacaan ke-N dikenali".
+2. **Klien tidak pernah menulis ke Firestore.** Semua perubahan lewat Route Handler yang memverifikasi token.
+3. **Server tidak percaya hitungan dari klien.** Server mencatat kapan level dimulai, lalu memeriksa apakah durasinya wajar.
+4. **Logika bisnis berupa fungsi murni** di `src/lib/game/` dengan parameter `now`, supaya mudah dites.
+
+## 2. Stack
+
+| Bagian | Pilihan | Catatan |
+|---|---|---|
+| Framework | Next.js versi stabil terbaru, App Router, TypeScript strict | `src/` directory |
+| Gaya | Tailwind CSS 4 | Token tema sebagai CSS variables (lihat DESIGN-SYSTEM) |
+| Lint | ESLint (config bawaan Next.js) | `npm run lint` wajib lulus |
+| Tes | Vitest (+ Testing Library untuk komponen) | Emulator Firebase untuk tes rules dan API |
+| Auth | Firebase Authentication | Provider: Anonymous, Email/Password, Google |
+| Database | Cloud Firestore, paket Spark | Region `asia-southeast2` (Jakarta) |
+| Server | Next.js Route Handlers (runtime Node.js) + `firebase-admin` | Bukan Edge runtime, karena firebase-admin butuh Node |
+| Suara | `@tilawa/core` + `onnxruntime-web` (WASM, 1 thread) di Web Worker | Model `zipformer_a0w_ep1_a05.int8.onnx`, ±66 MB, NPL-1.2 |
+| Animasi | `motion` (Framer Motion) + SVG | Hormati `prefers-reduced-motion` |
+| Hosting | Vercel Hobby | Cron harian untuk reset streak |
+
+## 3. Struktur folder
+
+```
+src/
+  app/
+    page.tsx                        Beranda
+    main/page.tsx                   Peta level
+    main/[levelId]/page.tsx         Layar main
+    leaderboard/page.tsx
+    profil/page.tsx
+    masuk/page.tsx                  Masuk (juga dipakai untuk merge)
+    daftar/page.tsx                 Daftar (upgrade tamu)
+    tentang/page.tsx                Tentang & sumber dalil
+    privasi/page.tsx
+    api/
+      runs/route.ts                         POST  mulai level
+      runs/[runId]/complete/route.ts        POST  selesaikan level
+      account/register/route.ts             POST  set nickname setelah link akun
+      account/merge-ticket/route.ts         POST  (token tamu) buat tiket merge
+      account/merge/route.ts                POST  (token akun lama) gabungkan progres tamu
+      nicknames/check/route.ts              GET   cek ketersediaan (tidak mengikat)
+      profile/nickname/route.ts             POST
+      profile/avatar/route.ts               POST
+      profile/settings/route.ts             POST  tema, sembunyi dari leaderboard
+      leaderboard/me/route.ts               GET   peringkat pemain yang login
+      cron/reset-streaks/route.ts           GET   dipanggil Vercel Cron
+  content/
+    levels.ts                       Isi 20 level (sumber kebenaran isi game)
+  lib/
+    firebase/client.ts              Inisialisasi SDK klien
+    firebase/admin.ts               Inisialisasi firebase-admin (server saja)
+    api/auth.ts                     verifyRequest(): ambil & verifikasi ID token
+    api/errors.ts                   Bentuk error API seragam
+    game/streak.ts                  Fungsi murni: hitung streak
+    game/unlock.ts                  Level mana yang terbuka
+    game/run-validation.ts          Cek durasi wajar
+    game/cooldown.ts                Batas 7 hari
+    game/nickname.ts                Normalisasi & validasi nickname
+    game/merge.ts                   Gabungkan progres tamu ke akun
+    time/wib.ts                     Tanggal WIB dari Date server
+    speech/recorder.ts              getUserMedia + AudioWorklet
+    speech/engine-client.ts         Pembungkus komunikasi dengan worker
+    speech/model-cache.ts           Unduh + simpan model di Cache Storage
+    theme/                          Resolusi tema (auto → fajar/malam), provider
+  workers/
+    recognizer.worker.ts            ORT + Tilawa, penghitung bacaan
+  components/                       Komponen UI (lihat DESIGN-SYSTEM §5)
+public/
+  audio-worklet/capture.js          AudioWorkletProcessor
+  models/                           (gitignore) diunduh scripts/download-model.mjs
+  ort/                              (gitignore) disalin scripts/copy-ort.mjs
+scripts/
+  copy-ort.mjs                      Salin file WASM onnxruntime ke public/ort
+  download-model.mjs                Unduh model Tilawa ke public/models
+firestore.rules
+firestore.indexes.json
+firebase.json                       Konfigurasi emulator & deploy rules
+vercel.json                         Jadwal cron
+.env.example
+AGENTS.md, CLAUDE.md
+```
+
+## 4. Isi level (`src/content/levels.ts`)
+
+Isi level disimpan di repo, bukan di Firestore. Dipakai bersama oleh klien (tampilan + pengenal suara) dan server
+(cek level terbuka, durasi minimal, total bacaan). Sumber teksnya hanya file riset.
+
+```ts
+export type Segment = {
+  arabic: string;
+  latin: string;
+  phonemes: string;            // fonem Tilawa, diisi builder
+};
+
+export type LevelStep = {
+  id: string;                  // mis. "lv3-takbir"
+  arabic: string;
+  latin: string;
+  meaning: string;
+  repeat: number;              // berapa kali dibaca (1 untuk bacaan panjang)
+  phonemes?: string;           // untuk dzikir pendek yang diulang
+  segments?: Segment[];        // untuk bacaan panjang: urutan penggalan yang harus dikenali
+  minMsPerRep: number;         // durasi wajar minimal per bacaan, dipakai server
+};
+
+export type Level = {
+  id: number;                  // 1..20, sekaligus urutan
+  chapter: 1 | 2 | 3 | 4;
+  title: string;               // mis. "Subhanallah"
+  trial: boolean;              // true untuk level 1..3
+  timeHint: "after-salah" | "after-subuh" | "after-maghrib" | "morning-evening" | "daily";
+  steps: LevelStep[];          // Lv 3 = [takbir 33, tahlil 1]; Lv 4 = [istighfar 3, antas-salam 1]
+  targetIsGameOnly: boolean;   // level bertanda * di file riset
+  funfact: {
+    body: string;              // redaksi sesuai naskah Tarjih
+    references: string[];      // mis. ["HR Muslim 597", "Kitab Zikir Doa"]
+    note?: string;             // wajib untuk targetIsGameOnly
+  };
+};
+```
+
+Aturan:
+- Total bacaan level = jumlah `repeat` (atau jumlah segmen) semua step, dihitung server dari file ini.
+- `minMsPerRep` diset konservatif (sekitar 50–60% dari kecepatan baca normal), lalu disetel saat uji.
+- Tes wajib memastikan ada 20 level, id 1..20 berurutan, level 1–3 `trial: true`, dan setiap level `targetIsGameOnly` punya `note`.
+
+## 5. Data (Firestore)
+
+### 5.1 Koleksi
+
+**`users/{uid}`** (dibaca pemiliknya, ditulis hanya oleh server)
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `isAnonymous` | bool | |
+| `nickname` | string \| null | null untuk tamu |
+| `nicknameLower` | string \| null | |
+| `nicknameChangedAt` | Timestamp \| null | null = belum pernah ganti (nickname pertama tidak dihitung) |
+| `avatar` | string \| null | data URL WebP 256×256, maks 80 KB |
+| `avatarChangedAt` | Timestamp \| null | |
+| `theme` | `"auto" \| "fajar" \| "malam" \| "arcade"` | |
+| `hideFromLeaderboard` | bool | |
+| `levels` | map `{ [levelId]: { firstCompletedAt, lastCompletedAt, timesCompleted } }` | |
+| `totalReadings` | number | |
+| `streak` | `{ current, best, lastActiveDate: "YYYY-MM-DD" \| null, since: "YYYY-MM-DD" \| null }` | tanggal WIB |
+| `activeRun` | `{ runId, levelId, startedAt } \| null` | hanya satu run aktif per pemain |
+| `createdAt`, `updatedAt` | Timestamp | |
+
+**`nicknames/{nicknameLower}`**: `{ uid, createdAt }`. Menjamin nickname unik. Tidak bisa dibaca klien.
+
+**`leaderboard/{uid}`** (dibaca publik, ditulis server). Hanya ada untuk pemain terdaftar yang tidak bersembunyi.
+
+| Field | Tipe |
+|---|---|
+| `nickname` | string |
+| `currentStreak`, `bestStreak`, `totalReadings` | number |
+| `lastActiveDate`, `streakSince` | `"YYYY-MM-DD"` |
+| `updatedAt` | Timestamp |
+
+**`mergeTickets/{ticketId}`**: `{ guestUid, createdAt, expiresAt (+10 menit), used }`. Tidak bisa dibaca klien.
+
+### 5.2 Yang tidak disimpan
+
+Audio, potongan audio, fitur audio, transkrip, skor pengenalan, IP, lokasi. Analitik pihak ketiga juga tidak dipasang
+di versi ini.
+
+### 5.3 Index
+
+Composite index `leaderboard`: `currentStreak desc, totalReadings desc, streakSince asc`.
+Index untuk cron: `leaderboard`: `currentStreak asc, lastActiveDate asc` (atau sesuai query akhir builder).
+
+### 5.4 Security Rules (inti)
+
+```
+match /users/{uid}       { allow read: if request.auth.uid == uid; allow write: if false; }
+match /leaderboard/{uid} { allow read: if true;                   allow write: if false; }
+match /{document=**}     { allow read, write: if false; }
+```
+
+Rules wajib dites dengan `@firebase/rules-unit-testing` di emulator.
+
+## 6. API dan alur penting
+
+Semua endpoint:
+- Membaca header `Authorization: Bearer <Firebase ID token>`, diverifikasi dengan `admin.auth().verifyIdToken()`.
+  Tamu dikenali dari `decoded.firebase.sign_in_provider === "anonymous"`.
+- Mengembalikan error seragam: `{ "error": { "code": "...", "message": "...", "availableAt"?: "ISO" } }`.
+  Kode: `UNAUTHENTICATED`, `TRIAL_LIMIT`, `LEVEL_LOCKED`, `RUN_NOT_FOUND`, `TOO_FAST`, `COOLDOWN`,
+  `NICKNAME_TAKEN`, `NICKNAME_INVALID`, `AVATAR_INVALID`, `MERGE_TICKET_INVALID`.
+- Memakai transaksi Firestore untuk setiap perubahan yang menyentuh lebih dari satu dokumen.
+- Membuat dokumen `users/{uid}` secara malas (lazy) kalau belum ada, saat request pertama.
+
+### 6.1 Waktu dan tanggal
+
+- "Sekarang" selalu dari jam server (`new Date()` di Route Handler, atau `FieldValue.serverTimestamp()`).
+- Tanggal WIB: `src/lib/time/wib.ts` → `toWibDate(date): "YYYY-MM-DD"` (pakai `Intl.DateTimeFormat` zona `Asia/Jakarta`).
+
+### 6.2 Main level
+
+```
+Klien                                   Server
+ │ POST /api/runs {levelId}  ──────────▶ cek token
+ │                                       tamu & levelId > 3        → TRIAL_LIMIT
+ │                                       level belum terbuka       → LEVEL_LOCKED
+ │                                       users.activeRun = {runId, levelId, startedAt: now}
+ │ ◀──────────────────────── {runId}
+ │ (pemain membaca, worker menghitung)
+ │ POST /api/runs/{runId}/complete ────▶ activeRun cocok?           → RUN_NOT_FOUND
+ │                                       elapsed = now − startedAt
+ │                                       elapsed < Σ(repeat × minMsPerRep) → TOO_FAST
+ │                                       elapsed > 3 jam            → RUN_NOT_FOUND (kedaluwarsa)
+ │                                       transaksi:
+ │                                         levels[id] diperbarui, totalReadings += total level
+ │                                         streak = nextStreak(streak, toWibDate(now))
+ │                                         activeRun = null
+ │                                         leaderboard/{uid} diperbarui (kalau terdaftar & tidak sembunyi)
+ │ ◀──────────── {streak, totalReadings, nextLevelUnlocked}
+```
+
+Run yang dimulai ulang menimpa `activeRun` sebelumnya. Level terbuka: level 1 selalu terbuka, dan level N terbuka kalau
+`levels[N-1]` ada.
+
+### 6.3 Tamu mendaftar (upgrade) dan penggabungan
+
+**Jalur normal (akun belum ada):**
+1. Klien mengecek nickname lewat `GET /api/nicknames/check?n=` (hanya informasi, tidak mengikat).
+2. Klien menautkan akun tamu: `linkWithCredential(user, EmailAuthProvider.credential(email, pw))` atau
+   `linkWithPopup(user, new GoogleAuthProvider())`. Uid tetap sama, jadi semua data ikut.
+3. Klien memanggil `POST /api/account/register {nickname}` dengan token baru. Server dalam satu transaksi:
+   membuat `nicknames/{lower}` (gagal → `NICKNAME_TAKEN`), mengisi `nickname`, `isAnonymous=false`, lalu membuat `leaderboard/{uid}`.
+4. Kalau langkah 3 gagal karena nickname sudah dipakai, akun tetap terdaftar tanpa nickname. Aplikasi menampilkan
+   layar "Lengkapi profil" sampai nickname berhasil diset. Pemain terdaftar tanpa nickname tidak tampil di leaderboard.
+
+**Jalur gabung.** Dipakai setiap kali tamu yang **punya progres** (minimal satu level selesai) masuk ke akun yang sudah
+ada: baik karena penautan gagal (`auth/credential-already-in-use` / `auth/email-already-in-use`), maupun lewat halaman
+Masuk biasa. Tamu tanpa progres langsung masuk tanpa merge. Setelah merge, tampilkan toast
+"Progres tamu digabung ke akunmu".
+1. Klien mendeteksi bahwa user saat ini anonim dan punya progres.
+2. Selagi masih login sebagai tamu, klien memanggil `POST /api/account/merge-ticket`, dan server mengembalikan `ticketId`.
+3. Klien masuk ke akun lama (`signInWithCredential` dari error Google, atau `signInWithEmailAndPassword`).
+4. Klien memanggil `POST /api/account/merge {ticketId}` dengan token akun lama. Server memvalidasi tiket
+   (belum dipakai, belum kedaluwarsa, guestUid masih anonim), lalu dalam satu transaksi:
+   - `levels`: gabungan keduanya (`timesCompleted` dijumlah, `firstCompletedAt` yang paling awal).
+   - `totalReadings`: dijumlah.
+   - `streak`: lihat aturan `mergeStreak` di bawah.
+   - Dokumen tamu dihapus, tiket ditandai `used`, dan leaderboard akun lama diperbarui.
+   - User Auth tamu dihapus lewat `admin.auth().deleteUser(guestUid)` (di luar transaksi; kalau gagal cukup dicatat).
+5. Logika penggabungan ditulis sebagai fungsi murni `mergeProgress(target, guest)` dan dites.
+
+**Aturan `mergeStreak(a, b)`.** Setiap streak adalah rentang hari berturut-turut `[since, lastActiveDate]`.
+- Kalau salah satu kosong, pakai yang lain.
+- Urutkan supaya `B` adalah yang `lastActiveDate`-nya lebih baru (atau sama).
+- Kalau kedua rentang bersambung atau tumpang tindih (`B.since ≤ A.lastActiveDate + 1 hari`):
+  `since = min(A.since, B.since)`, `lastActiveDate = B.lastActiveDate`, dan `current` = jumlah hari dari `since` sampai `lastActiveDate`.
+- Kalau tidak bersambung, hasilnya `B`.
+- `best = max(A.best, B.best, current)`.
+
+Contoh wajib di tes: akun lama streak 30 (terakhir aktif kemarin) + tamu yang main hari ini (streak 1) → streak 31.
+Contoh lain: akun lama terakhir aktif 3 hari lalu + tamu hari ini → streak 1, best tetap 30.
+
+### 6.4 Profil
+
+| Endpoint | Validasi | Efek |
+|---|---|---|
+| `POST /api/profile/nickname {nickname}` | terdaftar; `validateNickname` (3–20, `[A-Za-z0-9 _]`, trim, spasi ganda dirapikan, filter kata kasar); cooldown 7 hari dari `nicknameChangedAt` | Transaksi: hapus `nicknames/{lama}`, buat `nicknames/{baru}`, perbarui user + leaderboard, `nicknameChangedAt = now` |
+| `POST /api/profile/avatar {avatar \| null}` | terdaftar; data URL `image/webp`, maks 80 KB; cooldown 7 hari dari `avatarChangedAt` | Perbarui `avatar`, `avatarChangedAt = now`. Foto **tidak** disalin ke leaderboard. |
+| `POST /api/profile/settings {theme?, hideFromLeaderboard?}` | nilai valid; tema boleh untuk tamu | Sembunyi = hapus `leaderboard/{uid}`; tidak sembunyi = buat lagi dari data user |
+| `POST /api/account/delete {confirm: "HAPUS"}` | terdaftar; token baru (login ≤ 5 menit lalu, cek `auth_time`) | Hapus `users/{uid}`, `nicknames/{lower}`, `leaderboard/{uid}`, lalu `admin.auth().deleteUser(uid)`. Klien kembali menjadi tamu baru. |
+
+Ganti password tidak lewat API: klien memanggil `reauthenticateWithCredential` lalu `updatePassword`. Hanya tampil
+kalau akun punya provider `password`.
+
+Kompresi foto di klien: `createImageBitmap` → crop tengah (persegi) → canvas 256×256 → `toBlob("image/webp", q)`.
+Turunkan `q` dari 0.85 sampai ukurannya ≤ 80 KB.
+
+Fungsi murni `cooldown.ts`: `canChange(lastChangedAt, now) → { ok, availableAt }`, dengan jarak 7 × 24 jam.
+
+### 6.5 Streak dan leaderboard
+
+Fungsi murni `nextStreak(prev, today)`:
+- `prev.lastActiveDate === today` → tidak berubah.
+- `prev.lastActiveDate === kemarin(today)` → `current + 1`.
+- selain itu → `current = 1`, `since = today`.
+- `best = max(best, current)`.
+
+Streak yang sudah putus tidak boleh tetap tampil tinggi di leaderboard. Ada dua lapis penjagaan:
+1. **Cron harian** (`vercel.json`, jadwal `5 17 * * *` UTC = 00.05 WIB) memanggil `GET /api/cron/reset-streaks`
+   dengan header `Authorization: Bearer ${CRON_SECRET}`. Endpoint ini mengubah `currentStreak` menjadi 0 untuk semua
+   dokumen leaderboard (dan `users.streak.current`) yang `lastActiveDate < kemarin`, secara bertahap (batch 400).
+   Catatan: cron di Vercel Hobby hanya dijamin jalan di dalam jam yang dijadwalkan.
+2. **Pengaman saat tampil**: klien dan `GET /api/leaderboard/me` menganggap streak 0 kalau `lastActiveDate < kemarin`
+   (WIB), dan baris seperti itu dipindahkan ke bawah.
+
+Query leaderboard di klien: `orderBy currentStreak desc, totalReadings desc, streakSince asc, limit 50`.
+`GET /api/leaderboard/me` menghitung peringkat dengan count aggregation:
+`count(currentStreak > s) + count(currentStreak == s && totalReadings > t) + 1` (pendekatan, cukup untuk tampilan).
+
+## 7. Pengenal suara
+
+### 7.1 Alur
+
+```
+getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+  → AudioContext → AudioWorkletNode("capture")  (frame Float32, diteruskan tiap ~100 ms)
+  → postMessage (transferable) → recognizer.worker.ts
+       resample ke 16 kHz mono (kalau AudioContext belum 16 kHz)
+       @tilawa/core: fbank → Zipformer (onnxruntime-web, WASM, numThreads = 1) → log-prob fonem per frame
+       penghitung: pemotongan ucapan + pencocokan dengan fonem target
+  → postMessage { type: "hit", stepId, index }   ← hanya ini yang keluar
+```
+
+Protokol pesan worker:
+
+| Arah | Pesan |
+|---|---|
+| main → worker | `init {modelUrl, ortBase}`, `start {level, stepIndex}`, `audio {pcm: Float32Array}`, `pause`, `stop` |
+| worker → main | `progress {loaded, total}`, `ready`, `hit {stepId, index}`, `segment {stepId, segmentIndex}`, `level {rms}` (untuk indikator mic), `error {code}` |
+
+Saat `stop`, keluar halaman, atau tab disembunyikan: track mic dihentikan, AudioContext ditutup, dan buffer di worker dikosongkan.
+
+### 7.2 Menghitung bacaan (desain awal, wajib di-spike dulu)
+
+Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pengenal suara** sebelum membangun UI lengkap.
+
+- **Dzikir pendek yang diulang:** potong aliran audio menjadi ucapan (VAD berbasis energi, jeda ≥ ~250 ms), lalu
+  skor tiap ucapan dengan *forced alignment* terhadap fonem target, memakai `forcedLogLik` / `freeLogLik` dari
+  `@tilawa/core` seperti projek hijaiyah: `skor = (forced − free) / jumlahToken`. Kalau skor ≥ ambang, hitungan bertambah.
+  Kalau satu ucapan berisi beberapa pengulangan tanpa jeda, coba cocokkan dengan target yang diulang k kali (k = 1..3),
+  lalu ambil k terbaik.
+- **Bacaan panjang** (Ayat Kursi, al-Mu'awwidzat, sayyidul istighfar, doa): cocokkan penggalan secara berurutan.
+  Hanya penggalan berikutnya yang dicari. Pelajari juga *streaming tracker* bawaan `@tilawa/core` yang dibuat untuk
+  mengikuti bacaan Qur'an.
+- Ambang, panjang jeda, dan `minMsPerRep` disetel dengan **rekaman uji yang disiapkan pemilik**, yang diambil dari
+  rekaman dzikir yang sudah ada di YouTube.
+  - Pemilik yang mengambil dan menaruh file audio di folder lokal `eval-audio/` (gitignore). Agen AI tidak mengunduh dari YouTube.
+  - Setiap file disertai label di `eval-audio/labels.json`: `{ "file": "...", "levelId": 1, "stepId": "...", "count": 33 }`.
+  - Rekaman hanya dipakai untuk evaluasi lokal dengan `onnxruntime-node`. Tidak boleh masuk repo, diunggah ulang, atau dibagikan.
+  - Catatan: rekaman YouTube umumnya dibaca ustadz dengan tartil, kadang ada musik atau gema. Itu berbeda dengan pemain
+    yang membaca biasa lewat mic HP. Kalau memungkinkan, tambahkan beberapa rekaman suara pemilik sendiri lewat HP.
+- Target kualitas: bacaan yang benar dikenali ≥ 90%, dan bacaan lain atau obrolan salah dihitung ≤ 5%.
+  **Pemilik memilih: kalau target tidak tercapai, targetnya diturunkan dan proyek tetap jalan.** Batas bawah yang masih
+  boleh rilis (keputusan Claude): dikenali ≥ 75% dan salah hitung ≤ 10%. Hasil evaluasi per level dicatat di
+  `docs/riset/evaluasi-pengenal-suara.md`.
+
+### 7.3 Model dan file WASM
+
+- Pustaka: paket npm **`@tilawa/core`** (sumber: https://github.com/yazinsai/tilawa, folder `packages/core`; baca
+  README-nya untuk API streaming, `forcedLogLik`, dan `freeLogLik`).
+- Model: https://github.com/yazinsai/tilawa/releases/download/zipformer-a0w-ep1-a0.5/zipformer_a0w_ep1_a05.int8.onnx
+  (±66 MB, NPL-1.2).
+- `scripts/download-model.mjs` mengunduh model itu ke `public/models/`. Script dijalankan di `predev` dan `prebuild`,
+  dan dilewati kalau file sudah ada.
+- Projek "hijaiyah" milik pemilik memakai pola yang sama (worker, ORT 1 thread, skor forced/free), tapi kodenya
+  **tidak ada di mesin ini**. Kalau pemilik memberikannya, pakai sebagai acuan. Kalau tidak, bangun dari README Tilawa.
+- `scripts/copy-ort.mjs` menyalin `ort-wasm*.wasm|mjs` dari `node_modules/onnxruntime-web/dist` ke `public/ort/` saat `postinstall`.
+- `next.config.ts`: header `Cache-Control: public, max-age=31536000, immutable` untuk `/models/*` dan `/ort/*`.
+  Nama file model menyertakan versi, jadi ganti model berarti ganti nama.
+- Di klien, `model-cache.ts` menyimpan model di Cache Storage (`tilawa-model-v1`) dan mengunduhnya dengan progress
+  (stream reader). Sebelum mengunduh, tampilkan ukuran dan peringatan kuota.
+- **Tempat menyajikan model (diputuskan saat spike).** Setiap perangkat baru mengunduh 66 MB, sedangkan bandwidth
+  Vercel Hobby terbatas (sekitar 100 GB/bulan, cek angka terbaru), atau kira-kira 1.500 pemain baru per bulan. Karena
+  itu, model **tidak disajikan dari Vercel di produksi**. Urutan pilihan, semuanya tanpa kartu kredit:
+  1. Langsung dari URL release GitHub Tilawa, **kalau** respons akhirnya mengirim header CORS yang mengizinkan `fetch`
+     dari browser (cek di spike).
+  2. Salinan di Hugging Face (repo model publik milik pemilik, gratis, mendukung CORS dan file besar), **kalau**
+     lisensi NPL-1.2 mengizinkan redistribusi non-komersial. Sertakan file lisensi dan atribusi.
+  3. Kalau keduanya tidak bisa: tetap di Vercel, pantau bandwidth, dan catat sebagai risiko ke pemilik.
+  URL dipilih lewat `NEXT_PUBLIC_MODEL_URL`. Kalau kosong, default `/models/...` (untuk pengembangan lokal).
+  Cloudflare R2 dan Firebase Storage tidak dipakai karena keduanya butuh kartu kredit.
+
+### 7.4 Dukungan perangkat
+
+Sebelum mengunduh model, cek dukungan WASM SIMD (paket `wasm-feature-detect`), `AudioWorklet`, dan `getUserMedia`.
+Kalau ada yang tidak didukung, tampilkan pesan yang menyebut browser yang bisa dipakai. Izin mic ditolak → tampilkan
+cara mengizinkan ulang.
+
+## 8. Tema saat runtime
+
+- `<html data-theme="fajar|malam|arcade" data-variant="day|night">`. Token warna per tema ada di CSS (DESIGN-SYSTEM §3).
+- Preferensi (`auto|fajar|malam|arcade`) disimpan di `localStorage["jariyah:theme"]`. Untuk pemain terdaftar, nilai
+  di `users.theme` menang saat login, lalu disalin ke localStorage.
+- Script inline kecil di `<head>` membaca localStorage dan jam lokal lalu men-set atribut sebelum halaman tampil,
+  supaya tidak berkedip.
+- Resolusi: `resolveTheme(pref, localDate)`. Siang = 04.30–17.59 waktu lokal HP. `auto` → siang `fajar`, malam `malam`.
+  `arcade` → varian `day`/`night` sesuai jam. `fajar`/`malam` tidak berubah. Dicek ulang setiap 60 detik.
+
+## 9. Keamanan
+
+- Service account hanya ada di env server (`FIREBASE_ADMIN_*`). Tidak pernah memakai prefix `NEXT_PUBLIC_`.
+- `src/lib/firebase/admin.ts` diawali `import "server-only"`.
+- Semua input API divalidasi skema (misalnya `zod`).
+- Firebase Auth: tambahkan domain Vercel ke *Authorized domains*. Aktifkan *email enumeration protection*.
+- Batas trial, level terbuka, cooldown, dan durasi wajar semuanya dicek di server.
+- Kecurangan tetap mungkin, misalnya klien palsu yang menunggu cukup lama lalu memanggil `complete`. Ini diterima
+  sebagai batas wajar karena audio memang tidak boleh dikirim untuk diverifikasi. Tulis hal ini di halaman Tentang.
+
+## 10. Pengujian
+
+| Lapis | Alat | Yang dites |
+|---|---|---|
+| Logika murni | Vitest | `nextStreak`, `toWibDate`, `canChange`, `validateNickname`, `mergeProgress`, `isUnlocked`, `validateRunDuration`, `resolveTheme`, integritas `levels.ts` |
+| Security Rules | `@firebase/rules-unit-testing` + emulator | klien tidak bisa menulis; hanya bisa membaca user sendiri |
+| Route Handlers | Vitest + emulator Auth & Firestore (`firebase emulators:exec`) | trial limit, level terkunci, TOO_FAST, cooldown, nickname unik, register, merge, cron |
+| Komponen | Testing Library | tombol cooldown, kartu funfact, pemilih tema |
+| Pengenal suara | script evaluasi lokal (`onnxruntime-node`) | akurasi per level dengan rekaman uji lokal |
+| Manual | daftar cek PRD §7 | HP Android (Chrome) dan iPhone (Safari) asli |
+
+Logika baru ditulis dengan TDD: tes dulu, lalu implementasi.
+
+## 11. Risiko terbuka
+
+1. Akurasi menghitung pengulangan cepat tanpa jeda (§7.2). Mitigasinya spike dulu.
+2. Penyajian model 66 MB di Vercel (§7.3).
+3. Unduhan 66 MB sebelum level 1 bisa membuat tamu batal main. Mitigasinya progress bar, peringatan, dan unduhan yang
+   bisa dilanjutkan dari cache.
+4. Batas baca/tulis Spark (50 ribu baca, 20 ribu tulis per hari). Halaman leaderboard dibaca dengan `limit 50` dan
+   di-cache sebentar di klien.
