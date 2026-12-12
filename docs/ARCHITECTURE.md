@@ -56,6 +56,7 @@ Prinsip:
 src/
   app/
     page.tsx                        Beranda
+    dev/recognizer/page.tsx         Halaman debug pengenal suara (404 di produksi)
     main/page.tsx                   Peta level
     main/[levelId]/page.tsx         Layar main
     leaderboard/page.tsx
@@ -93,6 +94,10 @@ src/
     speech/recorder.ts              getUserMedia + AudioWorklet
     speech/engine-client.ts         Pembungkus komunikasi dengan worker
     speech/model-cache.ts           Unduh + simpan model di Cache Storage
+    speech/protocol.ts              Tipe pesan main thread <-> worker
+    speech/resample.ts              Resample 44,1/48 kHz -> 16 kHz (di worker)
+    speech/support.ts               Cek WASM SIMD, AudioWorklet, getUserMedia
+    speech/create-worker.ts         new Worker(...) untuk recognizer.worker.ts
     theme/                          Resolusi tema (auto → fajar/malam), provider
   workers/
     recognizer.worker.ts            ORT + Tilawa, penghitung bacaan
@@ -338,7 +343,7 @@ getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppressio
        resample ke 16 kHz mono (kalau AudioContext belum 16 kHz)
        @tilawa/core: fbank → Zipformer (onnxruntime-web, WASM, numThreads = 1) → log-prob fonem per frame
        penghitung: pemotongan ucapan + pencocokan dengan fonem target
-  → postMessage { type: "hit", stepId, index }   ← hanya ini yang keluar
+  → postMessage hit / segment / step-done / level {rms}   ← hanya pesan FromWorker yang keluar
 ```
 
 Protokol pesan worker:
@@ -348,7 +353,11 @@ Protokol pesan worker:
 | main → worker | `init {modelUrl, ortBase}`, `start {levelId, stepIndex, alreadyDone}`, `audio {pcm: Float32Array, sampleRate}`, `pause`, `stop` |
 | worker → main | `progress {loaded, total}`, `ready`, `hit {stepId, count}`, `segment {stepId, segmentIndex}`, `step-done {stepId}`, `level {rms}` (untuk indikator mic), `error {code}` |
 
-Saat `stop`, keluar halaman, atau tab disembunyikan: track mic dihentikan, AudioContext ditutup, dan buffer di worker dikosongkan.
+Saat `stop`, `pause` (Jeda), keluar halaman, atau tab disembunyikan: track mic dihentikan, AudioContext ditutup, dan
+buffer di worker dikosongkan (`segmenter.reset()`). Jeda mematikan mic; melanjutkan berarti `start` lagi dengan
+`alreadyDone` = hitungan sejauh ini. Track yang berakhir sendiri (izin dicabut) atau `NotAllowedError` dari
+getUserMedia membuat state `denied`. Klien meminta mic dulu, baru mengirim `init` ke worker, jadi model tidak diunduh
+kalau izin ditolak. Worker dibuat lazily saat Mulai pertama dan dipakai ulang, sehingga model dimuat sekali per halaman.
 
 ### 7.2 Menghitung bacaan (desain awal, wajib di-spike dulu)
 

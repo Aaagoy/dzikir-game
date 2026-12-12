@@ -134,3 +134,32 @@ Hal yang perlu dicek saat menyetel:
 <!-- eval:begin -->
 Belum dijalankan pada rekaman.
 <!-- eval:end -->
+
+## Uji manual (pemilik)
+
+Pipeline browser (Task 6) sudah dicek otomatis: tes unit, lint, build, dan halaman `/dev/recognizer` di browser
+dengan mic palsu (nada sinus). Hasilnya: worker terbentuk, model diunduh lalu tersimpan di Cache Storage
+(`tilawa-model-v1`, 69.246.033 byte), ORT termuat, state menjadi "Mendengarkan", bar RMS bergerak (0,212 untuk sinus
+amplitudo 0,3), Jeda mematikan mic, izin ditolak dan track berakhir menampilkan "Izin mikrofon ditolak". Dari cache,
+Mulai sampai "Mendengarkan" butuh ±7,7 detik (membaca 69 MB + membuat sesi ORT). Yang belum bisa dicek agen karena
+butuh suara manusia:
+
+- [ ] **Desktop Chrome, hitungan pendek.** `npm run dev` → buka `http://localhost:3000/dev/recognizer` → Level 1
+  → Mulai → izinkan mic → baca "Subhanallah" 5 kali dengan jeda singkat. Harapan: hitungan 5 / 33. Catat kalau ada
+  bacaan yang terlewat atau terhitung dobel.
+- [ ] **Desktop Chrome, bacaan panjang.** Level 5 (Ayat Kursi) → Mulai → baca per penggalan sesuai teks "Penggalan
+  berikutnya". Harapan: penggalan maju berurutan sampai "semua penggalan sudah terbaca".
+- [ ] **Jeda dan lanjut.** Saat hitungan di tengah, tekan Jeda (ikon mic di tab browser hilang), lalu Mulai lagi.
+  Harapan: hitungan berlanjut dari angka terakhir.
+- [ ] **Tab disembunyikan.** Saat mendengarkan, pindah ke tab lain. Harapan: ikon mic hilang dan status menjadi "Jeda".
+- [ ] **Obrolan dan bunyi latar.** Bicara hal lain atau putar suara latar selama ±30 detik. Harapan: hitungan tidak naik.
+- [ ] **Jaringan.** DevTools → Network (centang "Preserve log"), lalu Mulai dan baca beberapa kali. Harapan: tidak ada
+  request selama mendengarkan, selain unduhan model pertama (`/models/...onnx`) dan berkas `/ort/` saat memuat.
+- [ ] **Izin ditolak.** Blokir mic lewat ikon gembok, muat ulang, tekan Mulai. Harapan: muncul teks cara mengizinkan
+  mic, tanpa crash.
+- [ ] **HP Android.** `npm run dev -- --experimental-https` → buka alamat `https://<IP-komputer>:3000/dev/recognizer`
+  dari HP di jaringan yang sama (terima peringatan sertifikat) → Level 1 → baca 5 kali. Harapan: hitungan berjalan.
+
+Catat hasil (lulus/gagal dan catatan singkat per butir) di bawah ini.
+
+Hasil uji manual: belum dijalankan.
