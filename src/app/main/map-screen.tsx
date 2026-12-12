@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getLevel } from "@/content/levels";
 import type { Level } from "@/content/types";
 import { FunfactCard } from "@/components/game/funfact-card";
@@ -21,6 +21,11 @@ export function MapScreen() {
   const { uid, ready } = useAuth();
   const { player, loading } = usePlayer();
   const [funfactLevel, setFunfactLevel] = useState<Level | null>(null);
+
+  // Next keeps a left page in <Activity mode="hidden">: forget the open funfact so it is closed on return.
+  useLayoutEffect(() => {
+    return () => setFunfactLevel(null);
+  }, []);
 
   const today = player ? toWibDate(new Date()) : null;
   const streak = player && today ? displayStreak(player.streak, today) : undefined;
@@ -82,6 +87,14 @@ function FunfactDialog({ level, onClose }: { level: Level; onClose(): void }) {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal?.();
     closeRef.current?.focus();
+  }, []);
+
+  // Close the modal before Activity hides the page; an open modal left in the top layer would keep the rest inert.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.open) dialog.close?.();
+    };
   }, []);
 
   return (

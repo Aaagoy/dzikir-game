@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayerView } from "@/lib/game/player";
 import { EMPTY_STREAK } from "@/lib/game/streak";
@@ -19,6 +20,11 @@ beforeAll(() => {
   if (typeof proto.showModal !== "function") {
     proto.showModal = function (this: HTMLDialogElement) {
       this.setAttribute("open", "");
+    };
+  }
+  if (typeof proto.close !== "function") {
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
     };
   }
 });
@@ -97,5 +103,31 @@ describe("MapScreen", () => {
     fake.player = { player: null, loading: false };
     render(<MapScreen />);
     expect(screen.getByRole("alert").textContent).toContain("Tidak bisa masuk sebagai tamu");
+  });
+
+  it("closes the funfact dialog when the page is hidden, and it stays closed on return", async () => {
+    vi.useRealTimers();
+    fake.player = { player: guest({ completedIds: [1] }), loading: false };
+    const user = userEvent.setup();
+    const view = render(
+      <Activity mode="visible">
+        <MapScreen />
+      </Activity>,
+    );
+    await user.click(screen.getByRole("button", { name: "Funfact Lv 1 · Subhanallah" }));
+    const dialog = view.container.querySelector("dialog")!;
+    expect(dialog.open).toBe(true);
+    view.rerender(
+      <Activity mode="hidden">
+        <MapScreen />
+      </Activity>,
+    );
+    expect(dialog.open).toBe(false);
+    view.rerender(
+      <Activity mode="visible">
+        <MapScreen />
+      </Activity>,
+    );
+    expect(view.container.querySelector("dialog")).toBeNull();
   });
 });

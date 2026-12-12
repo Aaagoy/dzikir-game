@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiResult } from "@/lib/api/client";
 import type { AuthValue } from "@/lib/firebase/auth-provider";
@@ -154,6 +155,17 @@ describe("PlayScreen", () => {
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
   });
 
+  it("does not vibrate for a late hit of the previous step", async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+    await startLevel(3);
+    emit("listening", { type: "step-done", stepId: "lv3-takbir" });
+    vibrate.mockClear();
+    emit("listening", { type: "hit", stepId: "lv3-takbir", count: 33 });
+    expect(vibrate).not.toHaveBeenCalled();
+    expect(counterText()).toContain("0 dari 1 bacaan");
+  });
+
   it("restarts the recognizer at the next step with 0 done when a step finishes", async () => {
     await startLevel(3);
     emit("listening", { type: "hit", stepId: "lv3-takbir", count: 33 });
@@ -254,5 +266,68 @@ describe("PlayScreen", () => {
     await startLevel(1);
     cleanup();
     expect(fake.client.dispose).toHaveBeenCalled();
+  });
+});
+
+// Next (cacheComponents) hides a page the player left in <Activity mode="hidden"> and shows it again on return:
+// state survives and effects re-run. A level must not resume (mic on, old count) or resend its result.
+describe("PlayScreen inside a hidden and shown Activity", () => {
+  const inActivity = (mode: "visible" | "hidden"): ReactNode => (
+    <Activity mode={mode}>
+      <PlayScreen levelId={1} />
+    </Activity>
+  );
+
+  async function playTo10() {
+    const user = userEvent.setup();
+    const view = render(inActivity("visible"));
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    await waitFor(() => expect(fake.client.start).toHaveBeenCalledWith(1, 0, 0));
+    emit("listening");
+    emit("listening", { type: "hit", stepId: "lv1-tasbih", count: 10 });
+    return view;
+  }
+
+  it("starts fresh on return: no mic start without Mulai, count back to 0", async () => {
+    const view = await playTo10();
+    view.rerender(inActivity("hidden"));
+    expect(fake.client.dispose).toHaveBeenCalled();
+    fake.client.start.mockClear();
+    view.rerender(inActivity("visible"));
+    await act(async () => {});
+    expect(fake.client.start).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Mulai" })).toBeTruthy();
+    expect(counterText()).toContain("0 dari 33 bacaan");
+  });
+
+  it("does not resend complete after leaving while it was being sent", async () => {
+    let resolveComplete: (r: ApiResult<unknown>) => void = () => {};
+    fake.apiPost.mockImplementation((path: string) =>
+      path === "/api/runs"
+        ? Promise.resolve({ ok: true, data: { runId: RUN_ID } })
+        : new Promise<ApiResult<unknown>>((resolve) => {
+            resolveComplete = resolve;
+          }),
+    );
+    const view = await playTo10();
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await waitFor(() => expect(fake.apiPost).toHaveBeenCalledWith(`/api/runs/${RUN_ID}/complete`, {}, "token-1"));
+    view.rerender(inActivity("hidden"));
+    await act(async () => resolveComplete(COMPLETE_OK));
+    view.rerender(inActivity("visible"));
+    await act(async () => {});
+    expect(fake.apiPost.mock.calls.filter(([path]) => path !== "/api/runs")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Mulai" })).toBeTruthy();
+  });
+
+  it("shows Mulai, not the old funfact card, when returning after finishing", async () => {
+    const view = await playTo10();
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await screen.findByRole("button", { name: /Level berikutnya/ });
+    view.rerender(inActivity("hidden"));
+    view.rerender(inActivity("visible"));
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /Level berikutnya/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mulai" })).toBeTruthy();
   });
 });

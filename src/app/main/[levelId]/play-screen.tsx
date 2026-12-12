@@ -4,7 +4,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { getLevel, levelTotalReadings } from "@/content/levels";
 import type { Level, LevelStep } from "@/content/types";
 import { Counter } from "@/components/game/counter";
@@ -114,10 +114,13 @@ function PlayLevel({ level }: { level: Level }) {
   const [askDownload, setAskDownload] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const clientRef = useRef<RecognizerClient | null>(null);
-  // Latest state for callbacks that outlive a render (worker events, effects keyed on phase only).
+  // Latest state for callbacks that outlive a render (worker events, effects keyed on phase only). Updated in a layout
+  // effect, i.e. before any later worker message can be handled, so a late hit of the previous step does not vibrate.
   const live = useRef({ stepId: state.stepId, done: state.done, reduceMotion });
+  // False while the page is hidden (Next keeps left pages in <Activity mode="hidden">) or unmounted.
+  const shown = useRef(true);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     live.current = { stepId: state.stepId, done: state.done, reduceMotion };
   });
 
@@ -159,11 +162,24 @@ function PlayLevel({ level }: { level: Level }) {
     return clientRef.current;
   }, []);
 
-  // One recognizer per page: mic off and worker gone when the player leaves.
-  useEffect(() => {
+  // Leaving the page (unmount, or Next hiding it in <Activity> under cacheComponents): mic off, worker gone, and the
+  // level back to "ready". A hidden page keeps its state and re-runs its effects when shown, so without this reset a
+  // return would turn the mic on by itself with the old count, or resend a result that was already being sent.
+  // A layout-effect cleanup runs before Activity hides the page (Next docs, "Preserving UI state").
+  useLayoutEffect(() => {
+    shown.current = true;
     return () => {
+      shown.current = false;
       clientRef.current?.dispose();
       clientRef.current = null;
+      dispatch({ type: "retry" });
+      setAskDownload(false);
+      setPreparing(false);
+      setMic("idle");
+      setMicStarting(false);
+      setRms(0);
+      setDownload(undefined);
+      setWorkerError(null);
     };
   }, []);
 
@@ -208,6 +224,7 @@ function PlayLevel({ level }: { level: Level }) {
   const beginRun = useCallback(async () => {
     dispatch({ type: "start" });
     const result = await post<{ runId: string }>("/api/runs", { levelId: level.id });
+    if (!shown.current) return; // left meanwhile: the level was reset; the server run simply expires
     dispatch(result.ok ? { type: "run-started", runId: result.data.runId } : { type: "run-failed", code: result.error.code });
   }, [level.id, post]);
 
@@ -215,6 +232,7 @@ function PlayLevel({ level }: { level: Level }) {
     setPreparing(true);
     const cached = await isModelCached(MODEL_URL);
     setPreparing(false);
+    if (!shown.current) return;
     if (!cached) {
       setAskDownload(true);
       return;
