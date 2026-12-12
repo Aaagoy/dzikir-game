@@ -387,7 +387,9 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
   - Batas potong paksa per step = maks(`maxUtteranceMs` 8 detik, fonem satuan terpanjang × `msPerPhoneme` 150 ms).
     Satuan = frasa untuk step berulang, penggalan terpanjang untuk step bersegmen. Lv8 menjadi 19,65 detik, Lv3/Lv20
     15,3 detik. Worker memasang batas ini di `Segmenter` setiap `start`. Batas yang sama menjadi batas panjang gabungan.
-    Potongan paksa yang tetap terjadi (bacaan sangat lambat) bersambung tanpa celah, jadi bisa digabung lagi.
+    Potongan paksa yang tetap terjadi (bacaan sangat lambat) **tidak bisa** digabung lagi: potongan itu sudah sepanjang
+    batas, jadi gabungan apa pun melewati batas. Bacaan yang lebih lambat dari 150 ms per fonem bisa tidak terhitung.
+    Ini sengaja, supaya satu encode tidak terlalu panjang di HP.
   - `Counter` memproses ucapan satu per satu. Ucapan yang masih mengantre saat `setStep`/`pause`/`stop` dilewati
     tanpa di-encode.
   - Biaya: setiap percobaan gabungan = satu `encode` lagi. Bacaan tiga potong menghabiskan ±5 encode (3 sendiri + 2

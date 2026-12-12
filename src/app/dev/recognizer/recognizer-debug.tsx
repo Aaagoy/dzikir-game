@@ -161,8 +161,9 @@ export default function RecognizerDebug() {
         <label className="flex flex-1 flex-col gap-1 text-sm">
           Level
           <select
-            className="rounded border border-zinc-300 bg-white p-2 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded border border-zinc-300 bg-white p-2 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
             value={levelId}
+            disabled={starting}
             onChange={(e) => choose(Number(e.target.value), 0)}
           >
             {LEVELS.map((l) => (
@@ -175,8 +176,9 @@ export default function RecognizerDebug() {
         <label className="flex flex-1 flex-col gap-1 text-sm">
           Langkah
           <select
-            className="rounded border border-zinc-300 bg-white p-2 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded border border-zinc-300 bg-white p-2 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
             value={stepIndex}
+            disabled={starting}
             onChange={(e) => choose(levelId, Number(e.target.value))}
           >
             {level.steps.map((s, i) => (
