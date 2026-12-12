@@ -30,3 +30,8 @@ test("total bacaan level", () => {
 test("setiap funfact punya rujukan", () => {
   for (const l of LEVELS) expect(l.funfact.references.length).toBeGreaterThan(0);
 });
+test("jumlah segmen ayat Qur'an", () => {
+  expect(levelTotalReadings(getLevel(5)!)).toBe(10);
+  expect(levelTotalReadings(getLevel(7)!)).toBe(15);
+  expect(getLevel(7)!.steps.map((s) => s.segments!.length)).toEqual([4, 5, 6]);
+});

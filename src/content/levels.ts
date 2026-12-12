@@ -1,15 +1,11 @@
 // Level content. Source: docs/riset/2026-12-12-dalil-level-chathpt.md (Tarjih, via ChatHPT).
 // Do not invent or paraphrase religious text here. Meanings that are not quoted from the
 // manuscript carry a "TODO cek ChatHPT" comment and must be checked by the owner before release.
-// Qur'an text (Lv 5, Lv 7) must come from Qur'an Kemenag; see QURAN_TODO below.
+// Qur'an text (Lv 5, Lv 7) is copied verbatim from Qur'an Kemenag (https://quran.kemenag.go.id, Mushaf Standar Indonesia).
 import type { Level, LevelStep, Segment } from "./types";
-
-// Placeholder for Qur'an text that must be filled from Qur'an Kemenag (https://quran.kemenag.go.id).
-const QURAN_TODO = "TODO isi dari Qur'an Kemenag";
 
 // phonemes are filled later by the builder script (plan 1, task 3).
 const seg = (arabic: string, latin: string): Segment => ({ arabic, latin, phonemes: "" });
-const quranSeg = (): Segment => seg(QURAN_TODO, QURAN_TODO);
 
 const TAHLIL_ARABIC =
   "لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ";
@@ -141,12 +137,22 @@ export const LEVELS: readonly Level[] = [
     steps: [
       {
         id: "lv5-ayat-kursi",
-        // TODO isi dari Qur'an Kemenag: QS al-Baqarah 255, Arab + terjemah, dipotong di jeda alami (sekitar 6-10 segmen).
-        arabic: QURAN_TODO,
-        latin: QURAN_TODO,
-        meaning: QURAN_TODO,
+        arabic: "اَللّٰهُ لَآ اِلٰهَ اِلَّا هُوَۚ اَلْحَيُّ الْقَيُّوْمُ ەۚ لَا تَأْخُذُهٗ سِنَةٌ وَّلَا نَوْمٌۗ لَهٗ مَا فِى السَّمٰوٰتِ وَمَا فِى الْاَرْضِۗ مَنْ ذَا الَّذِيْ يَشْفَعُ عِنْدَهٗٓ اِلَّا بِاِذْنِهٖۗ يَعْلَمُ مَا بَيْنَ اَيْدِيْهِمْ وَمَا خَلْفَهُمْۚ وَلَا يُحِيْطُوْنَ بِشَيْءٍ مِّنْ عِلْمِهٖٓ اِلَّا بِمَا شَاۤءَۚ وَسِعَ كُرْسِيُّهُ السَّمٰوٰتِ وَالْاَرْضَۚ وَلَا يَـُٔوْدُهٗ حِفْظُهُمَاۚ وَهُوَ الْعَلِيُّ الْعَظِيْمُ",
+        latin: "Allāhu lā ilāha illā huw(a) al-ḥayyul-qayyūm(u) lā ta'khużuhū sinatuw wa lā naum(un) lahū mā fis-samāwāti wa mā fil-arḍ(i) man żal-lażī yasyfa‘u ‘indahū illā bi'iżnih(ī) ya‘lamu mā baina aidīhim wa mā khalfahum wa lā yuḥīṭūna bisyai'im min ‘ilmihī illā bimā syā'(a) wasi‘a kursiyyuhus-samāwāti wal-arḍ(a) wa lā ya'ūduhū ḥifẓuhumā wa huwal-‘aliyyul-‘aẓīm(u).",
+        meaning: "Allah, tidak ada tuhan selain Dia, Yang Maha Hidup lagi terus-menerus mengurus (makhluk-Nya). Dia tidak dilanda oleh kantuk dan tidak (pula) oleh tidur. Milik-Nyalah apa yang ada di langit dan apa yang ada di bumi. Tidak ada yang dapat memberi syafaat di sisi-Nya tanpa izin-Nya. Dia mengetahui apa yang ada di hadapan mereka dan apa yang ada di belakang mereka. Mereka tidak mengetahui sesuatu apa pun dari ilmu-Nya, kecuali apa yang Dia kehendaki. Kursi-Nya (ilmu dan kekuasaan-Nya) meliputi langit dan bumi. Dia tidak merasa berat memelihara keduanya. Dialah yang Maha Tinggi lagi Maha Agung.",
         repeat: 1,
-        segments: [quranSeg(), quranSeg(), quranSeg(), quranSeg(), quranSeg(), quranSeg(), quranSeg(), quranSeg()],
+        segments: [
+          seg("اَللّٰهُ لَآ اِلٰهَ اِلَّا هُوَۚ", "Allāhu lā ilāha illā huw(a)"),
+          seg("اَلْحَيُّ الْقَيُّوْمُ ەۚ", "al-ḥayyul-qayyūm(u)"),
+          seg("لَا تَأْخُذُهٗ سِنَةٌ وَّلَا نَوْمٌۗ", "lā ta'khużuhū sinatuw wa lā naum(un)"),
+          seg("لَهٗ مَا فِى السَّمٰوٰتِ وَمَا فِى الْاَرْضِۗ", "lahū mā fis-samāwāti wa mā fil-arḍ(i)"),
+          seg("مَنْ ذَا الَّذِيْ يَشْفَعُ عِنْدَهٗٓ اِلَّا بِاِذْنِهٖۗ", "man żal-lażī yasyfa‘u ‘indahū illā bi'iżnih(ī)"),
+          seg("يَعْلَمُ مَا بَيْنَ اَيْدِيْهِمْ وَمَا خَلْفَهُمْۚ", "ya‘lamu mā baina aidīhim wa mā khalfahum"),
+          seg("وَلَا يُحِيْطُوْنَ بِشَيْءٍ مِّنْ عِلْمِهٖٓ اِلَّا بِمَا شَاۤءَۚ", "wa lā yuḥīṭūna bisyai'im min ‘ilmihī illā bimā syā'(a)"),
+          seg("وَسِعَ كُرْسِيُّهُ السَّمٰوٰتِ وَالْاَرْضَۚ", "wasi‘a kursiyyuhus-samāwāti wal-arḍ(a)"),
+          seg("وَلَا يَـُٔوْدُهٗ حِفْظُهُمَاۚ", "wa lā ya'ūduhū ḥifẓuhumā"),
+          seg("وَهُوَ الْعَلِيُّ الْعَظِيْمُ", "wa huwal-‘aliyyul-‘aẓīm(u)."),
+        ],
         minMsPerRep: 1500,
       },
     ],
@@ -192,32 +198,47 @@ export const LEVELS: readonly Level[] = [
     steps: [
       {
         id: "lv7-ikhlas",
-        // TODO isi dari Qur'an Kemenag: QS al-Ikhlas ayat 1-4 (tanpa basmalah), satu segmen per ayat.
-        arabic: QURAN_TODO,
-        latin: QURAN_TODO,
-        meaning: QURAN_TODO,
+        arabic: "قُلْ هُوَ اللّٰهُ اَحَدٌۚ اَللّٰهُ الصَّمَدُۚ لَمْ يَلِدْ وَلَمْ يُوْلَدْۙ وَلَمْ يَكُنْ لَّهٗ كُفُوًا اَحَدٌ ࣖ",
+        latin: "Qul huwallāhu aḥad(un). Allāhuṣ-ṣamad(u). Lam yalid wa lam yūlad. Wa lam yakul lahū kufuwan aḥad(un).",
+        meaning: "Katakanlah (Nabi Muhammad), “Dialah Allah Yang Maha Esa. Allah tempat meminta segala sesuatu. Dia tidak beranak dan tidak pula diperanakkan serta tidak ada sesuatu pun yang setara dengan-Nya.”",
         repeat: 1,
-        segments: [quranSeg(), quranSeg(), quranSeg(), quranSeg()],
+        segments: [
+          seg("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "Qul huwallāhu aḥad(un)."),
+          seg("اَللّٰهُ الصَّمَدُۚ", "Allāhuṣ-ṣamad(u)."),
+          seg("لَمْ يَلِدْ وَلَمْ يُوْلَدْۙ", "Lam yalid wa lam yūlad."),
+          seg("وَلَمْ يَكُنْ لَّهٗ كُفُوًا اَحَدٌ ࣖ", "Wa lam yakul lahū kufuwan aḥad(un)."),
+        ],
         minMsPerRep: 1500,
       },
       {
         id: "lv7-falaq",
-        // TODO isi dari Qur'an Kemenag: QS al-Falaq ayat 1-5 (tanpa basmalah), satu segmen per ayat.
-        arabic: QURAN_TODO,
-        latin: QURAN_TODO,
-        meaning: QURAN_TODO,
+        arabic: "قُلْ اَعُوْذُ بِرَبِّ الْفَلَقِۙ مِنْ شَرِّ مَا خَلَقَۙ وَمِنْ شَرِّ غَاسِقٍ اِذَا وَقَبَۙ وَمِنْ شَرِّ النَّفّٰثٰتِ فِى الْعُقَدِۙ وَمِنْ شَرِّ حَاسِدٍ اِذَا حَسَدَ ࣖ",
+        latin: "Qul a‘ūżu birabbil-falaq(i). Min syarri mā khalaq(a). Wa min syarri gāsiqin iżā waqab(a). Wa min syarrin-naffāṡāti fil-‘uqad(i). Wa min syarri ḥāsidin iżā ḥasad(a).",
+        meaning: "Katakanlah (Nabi Muhammad), “Aku berlindung kepada Tuhan yang (menjaga) fajar (subuh) dari kejahatan (makhluk yang) Dia ciptakan, dari kejahatan malam apabila telah gelap gulita, dari kejahatan perempuan-perempuan (penyihir) yang meniup pada buhul-buhul (talinya), dan dari kejahatan orang yang dengki apabila dia dengki.”",
         repeat: 1,
-        segments: [quranSeg(), quranSeg(), quranSeg(), quranSeg(), quranSeg()],
+        segments: [
+          seg("قُلْ اَعُوْذُ بِرَبِّ الْفَلَقِۙ", "Qul a‘ūżu birabbil-falaq(i)."),
+          seg("مِنْ شَرِّ مَا خَلَقَۙ", "Min syarri mā khalaq(a)."),
+          seg("وَمِنْ شَرِّ غَاسِقٍ اِذَا وَقَبَۙ", "Wa min syarri gāsiqin iżā waqab(a)."),
+          seg("وَمِنْ شَرِّ النَّفّٰثٰتِ فِى الْعُقَدِۙ", "Wa min syarrin-naffāṡāti fil-‘uqad(i)."),
+          seg("وَمِنْ شَرِّ حَاسِدٍ اِذَا حَسَدَ ࣖ", "Wa min syarri ḥāsidin iżā ḥasad(a)."),
+        ],
         minMsPerRep: 1500,
       },
       {
         id: "lv7-nas",
-        // TODO isi dari Qur'an Kemenag: QS an-Nas ayat 1-6 (tanpa basmalah), satu segmen per ayat.
-        arabic: QURAN_TODO,
-        latin: QURAN_TODO,
-        meaning: QURAN_TODO,
+        arabic: "قُلْ اَعُوْذُ بِرَبِّ النَّاسِۙ مَلِكِ النَّاسِۙ اِلٰهِ النَّاسِۙ مِنْ شَرِّ الْوَسْوَاسِ ەۙ الْخَنَّاسِۖ الَّذِيْ يُوَسْوِسُ فِيْ صُدُوْرِ النَّاسِۙ مِنَ الْجِنَّةِ وَالنَّاسِ ࣖ",
+        latin: "Qul a‘ūżu birabbin-nās(i). Malikin-nās(i). Ilāhin-nās(i). Min syarril-waswāsil-khannās(i). Allażī yuwaswisu fī ṣudūrin-nās(i). Minal jinnati wan-nās(i).",
+        meaning: "Katakanlah (Nabi Muhammad), “Aku berlindung kepada Tuhan manusia, raja manusia, sembahan manusia dari kejahatan (setan) pembisik yang bersembunyi yang membisikkan (kejahatan) ke dalam dada manusia, dari (golongan) jin dan manusia.”",
         repeat: 1,
-        segments: [quranSeg(), quranSeg(), quranSeg(), quranSeg(), quranSeg(), quranSeg()],
+        segments: [
+          seg("قُلْ اَعُوْذُ بِرَبِّ النَّاسِۙ", "Qul a‘ūżu birabbin-nās(i)."),
+          seg("مَلِكِ النَّاسِۙ", "Malikin-nās(i)."),
+          seg("اِلٰهِ النَّاسِۙ", "Ilāhin-nās(i)."),
+          seg("مِنْ شَرِّ الْوَسْوَاسِ ەۙ الْخَنَّاسِۖ", "Min syarril-waswāsil-khannās(i)."),
+          seg("الَّذِيْ يُوَسْوِسُ فِيْ صُدُوْرِ النَّاسِۙ", "Allażī yuwaswisu fī ṣudūrin-nās(i)."),
+          seg("مِنَ الْجِنَّةِ وَالنَّاسِ ࣖ", "Minal jinnati wan-nās(i)."),
+        ],
         minMsPerRep: 1500,
       },
     ],
