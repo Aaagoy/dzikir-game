@@ -29,6 +29,7 @@ export type PlayEvent =
   | { type: "resume" }
   | { type: "complete-ok"; result: CompleteResult }
   | { type: "complete-failed"; code: string }
+  | { type: "complete-retry" }
   | { type: "retry" };
 
 const BLOCKING_CODES: readonly string[] = ["TRIAL_LIMIT", "LEVEL_LOCKED"];
@@ -44,6 +45,11 @@ export function initialPlayState(level: Level): PlayState {
     result: null,
     errorCode: null,
   };
+}
+
+// Step progress is accepted while paused too, so a final event that races with the pause is not lost.
+function isActive(state: PlayState): boolean {
+  return state.phase === "playing" || state.phase === "paused";
 }
 
 /** Pure reducer for the play screen. Events that make no sense in the current phase return the same state. */
@@ -66,14 +72,18 @@ export function playReducer(state: PlayState, event: PlayEvent): PlayState {
       return state.phase === "finishing" ? { ...state, phase: "done", result: event.result, errorCode: null } : state;
     case "complete-failed":
       return state.phase === "finishing" ? { ...state, phase: "failed", errorCode: event.code } : state;
+    case "complete-retry":
+      return state.phase === "failed" && state.runId !== null && state.errorCode === "NETWORK"
+        ? { ...state, phase: "finishing", errorCode: null }
+        : state;
     case "hit":
-      if (state.phase !== "playing" || event.stepId !== state.stepId) return state;
+      if (!isActive(state) || event.stepId !== state.stepId) return state;
       return { ...state, done: event.count };
     case "segment":
-      if (state.phase !== "playing" || event.stepId !== state.stepId) return state;
+      if (!isActive(state) || event.stepId !== state.stepId) return state;
       return { ...state, done: event.segmentIndex + 1 };
     case "step-done": {
-      if (state.phase !== "playing" || event.stepId !== state.stepId) return state;
+      if (!isActive(state) || event.stepId !== state.stepId) return state;
       if (state.stepIndex >= state.stepIds.length - 1) return { ...state, phase: "finishing" };
       const stepIndex = state.stepIndex + 1;
       return { ...state, stepIndex, done: 0, stepId: state.stepIds[stepIndex] };

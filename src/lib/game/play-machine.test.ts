@@ -6,6 +6,7 @@ import { initialPlayState, playReducer, type PlayState } from "./play-machine";
 
 const lv1 = getLevel(1) as Level;
 const lv3 = getLevel(3) as Level;
+const lv5 = getLevel(5) as Level;
 
 function playing(level: Level): PlayState {
   let s = initialPlayState(level);
@@ -113,5 +114,47 @@ describe("playReducer", () => {
     expect(playReducer(s, { type: "pause" })).toBe(s);
     expect(playReducer(s, { type: "hit", stepId: s.stepId, count: 1 })).toBe(s);
     expect(playReducer(s, { type: "complete-ok", result: { streak: EMPTY_STREAK, totalReadings: 0, nextLevelUnlocked: false } })).toBe(s);
+  });
+
+  const okResult = { streak: EMPTY_STREAK, totalReadings: 33, nextLevelUnlocked: false };
+
+  it("NETWORK failure -> complete-retry -> finishing keeps runId -> complete-ok -> done", () => {
+    let s = playReducer(playing(lv1), { type: "step-done", stepId: lv1.steps[0].id });
+    s = playReducer(s, { type: "complete-failed", code: "NETWORK" });
+    s = playReducer(s, { type: "complete-retry" });
+    expect(s).toMatchObject({ phase: "finishing", runId: "r1", errorCode: null });
+    s = playReducer(s, { type: "complete-ok", result: okResult });
+    expect(s.phase).toBe("done");
+  });
+
+  it("complete-retry is ignored after TOO_FAST or without a runId", () => {
+    let s = playReducer(playing(lv1), { type: "step-done", stepId: lv1.steps[0].id });
+    s = playReducer(s, { type: "complete-failed", code: "TOO_FAST" });
+    expect(playReducer(s, { type: "complete-retry" })).toBe(s);
+    const noRun: PlayState = { ...initialPlayState(lv1), phase: "failed", errorCode: "NETWORK" };
+    expect(playReducer(noRun, { type: "complete-retry" })).toBe(noRun);
+  });
+
+  it("accepts hit, segment and last step-done while paused", () => {
+    let s = playReducer(playing(lv5), { type: "pause" });
+    s = playReducer(s, { type: "segment", stepId: lv5.steps[0].id, segmentIndex: 1 });
+    expect(s).toMatchObject({ phase: "paused", done: 2 });
+    s = playReducer(s, { type: "hit", stepId: lv5.steps[0].id, count: 3 });
+    expect(s.done).toBe(3);
+    s = playReducer(s, { type: "step-done", stepId: lv5.steps[0].id });
+    expect(s.phase).toBe("finishing");
+  });
+
+  it("ignores a late hit of the previous step after moving on", () => {
+    let s = playing(lv3);
+    s = playReducer(s, { type: "step-done", stepId: lv3.steps[0].id });
+    expect(playReducer(s, { type: "hit", stepId: lv3.steps[0].id, count: 9 })).toBe(s);
+  });
+
+  it("applies segment on a segmented level and ignores a foreign stepId", () => {
+    const s = playing(lv5);
+    expect(lv5.steps[0].segments?.length).toBeGreaterThan(1);
+    expect(playReducer(s, { type: "segment", stepId: lv5.steps[0].id, segmentIndex: 1 }).done).toBe(2);
+    expect(playReducer(s, { type: "segment", stepId: lv1.steps[0].id, segmentIndex: 1 })).toBe(s);
   });
 });

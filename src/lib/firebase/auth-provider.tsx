@@ -18,19 +18,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const userRef = useRef<User | null>(null);
+  const signingIn = useRef(false);
 
   useEffect(() => {
     const { auth } = getFirebase();
     return onAuthStateChanged(auth, (next) => {
       if (next) {
         userRef.current = next;
+        signingIn.current = false;
         setUser(next);
         setReady(true);
         return;
       }
       userRef.current = null;
       setUser(null);
-      signInAnonymously(auth).catch(() => setReady(true));
+      if (signingIn.current) return;
+      signingIn.current = true;
+      signInAnonymously(auth).catch(() => {
+        signingIn.current = false;
+        setReady(true);
+      });
     });
   }, []);
 
