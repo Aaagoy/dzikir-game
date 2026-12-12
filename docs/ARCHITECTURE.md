@@ -381,7 +381,7 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
 - Model: https://github.com/yazinsai/tilawa/releases/download/zipformer-a0w-ep1-a0.5/zipformer_a0w_ep1_a05.int8.onnx
   (±66 MB, NPL-1.2).
 - `scripts/download-model.mjs` mengunduh model itu ke `public/models/`. Script dijalankan di `predev` dan `prebuild`,
-  dan dilewati kalau file sudah ada.
+  dan dilewati kalau file sudah ada, kalau `NEXT_PUBLIC_MODEL_URL` terisi, atau kalau `VERCEL` terdefinisi (build Vercel tidak membawa model).
 - Projek "hijaiyah" milik pemilik memakai pola yang sama (worker, ORT 1 thread, skor forced/free), tapi kodenya
   **tidak ada di mesin ini**. Kalau pemilik memberikannya, pakai sebagai acuan. Kalau tidak, bangun dari README Tilawa.
 - `scripts/copy-ort.mjs` menyalin `ort-wasm*.wasm|mjs` dari `node_modules/onnxruntime-web/dist` ke `public/ort/` saat `postinstall`.

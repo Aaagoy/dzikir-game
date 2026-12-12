@@ -111,7 +111,8 @@ NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
 - `npm install` otomatis menjalankan `copy-ort.mjs`, yang menyalin file WASM ke `public/ort/`.
 - `npm run dev` / `npm run build` otomatis menjalankan `download-model.mjs`, yang mengunduh
   `zipformer_a0w_ep1_a05.int8.onnx` (±66 MB) dari release Tilawa `zipformer-a0w-ep1-a0.5` ke `public/models/`.
-  Kalau file sudah ada, langkah ini dilewati.
+  Kalau file sudah ada, langkah ini dilewati. Langkah ini juga dilewati kalau `NEXT_PUBLIC_MODEL_URL` terisi atau
+  `VERCEL` terdefinisi (build di Vercel), supaya model tidak ikut disajikan dari Vercel.
 - Lisensi model **NPL-1.2 (non-komersial)**: situs harus tetap gratis, tanpa iklan dan fitur berbayar. Tulis keterangan
   lisensinya di halaman Tentang.
 - Sumber: paket npm `@tilawa/core` (https://github.com/yazinsai/tilawa), dan model dari
