@@ -14,7 +14,15 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "currentStreak", "order": "ASCENDING" },
-        { "fieldPath": "lastActiveDate", "order": "ASCENDING" }
+        { "fieldPath": "totalReadings", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "streak.lastActiveDate", "order": "ASCENDING" },
+        { "fieldPath": "streak.current", "order": "ASCENDING" }
       ]
     }
   ],

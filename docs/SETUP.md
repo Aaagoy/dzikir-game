@@ -126,7 +126,7 @@ NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
 
 File di repo:
 - `firestore.rules`: lihat ARCHITECTURE §5.4.
-- `firestore.indexes.json`: index leaderboard (ARCHITECTURE §5.3).
+- `firestore.indexes.json`: index leaderboard dan cron reset streak (ARCHITECTURE §5.3).
 - `firebase.json`: konfigurasi emulator (auth: 9099, firestore: 8085, UI: 4000) dan path rules/index.
 
 Prasyarat emulator: **Java 21** harus ada di `PATH` (`java -version` menampilkan 21; di Windows set `JAVA_HOME` ke
@@ -161,11 +161,12 @@ Deploy rules dan index ke proyek asli **[pemilik]**: `firebase deploy --only fir
 
 1. Import repo di https://vercel.com/new (framework terdeteksi otomatis sebagai Next.js).
 2. Isi semua env dari langkah 4 kecuali `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`, untuk Production dan Preview.
-3. `vercel.json`:
+3. `vercel.json` sudah ada di repo, isinya:
    ```json
    { "crons": [{ "path": "/api/cron/reset-streaks", "schedule": "5 17 * * *" }] }
    ```
-   (17.05 UTC = 00.05 WIB. Vercel mengirim `Authorization: Bearer $CRON_SECRET` secara otomatis.)
+   (17.05 UTC = 00.05 WIB. Vercel mengirim `Authorization: Bearer $CRON_SECRET` secara otomatis, jadi `CRON_SECRET`
+   wajib diisi di env Production. Kalau kosong, endpoint cron selalu menjawab 401 dan streak putus tidak di-reset.)
 4. Setelah deploy, tambahkan domain `*.vercel.app` (dan domain sendiri kalau ada) ke Firebase
    *Authentication → Settings → Authorized domains*.
 5. Cek: halaman terbuka, login tamu berjalan, model terunduh (langkah 5), dan level 1 bisa dimainkan dengan mic.

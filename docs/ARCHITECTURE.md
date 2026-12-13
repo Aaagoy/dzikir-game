@@ -78,8 +78,8 @@ src/
       account/merge/route.ts                POST  (token akun lama) gabungkan progres tamu
       account/delete/route.ts               POST  hapus akun (masuk ≤ 5 menit lalu)
       nicknames/check/route.ts              GET   cek ketersediaan (tidak mengikat)
-      profile/nickname/route.ts             POST
-      profile/avatar/route.ts               POST
+      profile/nickname/route.ts             POST  ganti nickname (jeda 7 hari)
+      profile/avatar/route.ts               POST  ganti / hapus foto (jeda 7 hari)
       profile/settings/route.ts             POST  tema, sembunyi dari leaderboard
       leaderboard/me/route.ts               GET   peringkat pemain yang login
       cron/reset-streaks/route.ts           GET   dipanggil Vercel Cron
@@ -96,7 +96,7 @@ src/
     api/leaderboard-doc.ts          leaderboardDocFor(): isi leaderboard/{uid} atau null (dipakai semua penulis)
     api/merge-ticket.ts             Tipe MergeTicket dan masa berlaku 10 menit
     api/client.ts                   apiPost(): POST ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
-    api/errors.ts                   Bentuk error API seragam
+    api/errors.ts                   Bentuk error API seragam, cooldownError() untuk COOLDOWN
     game/streak.ts                  Fungsi murni: hitung streak
     game/play-machine.ts            Reducer murni layar main
     game/level-nodes.ts             Status tiap level di peta
@@ -222,8 +222,12 @@ di versi ini.
 
 ### 5.3 Index
 
-Composite index `leaderboard`: `currentStreak desc, totalReadings desc, streakSince asc`.
-Index untuk cron: `leaderboard`: `currentStreak asc, lastActiveDate asc` (atau sesuai query akhir builder).
+Composite index di `firestore.indexes.json` (emulator tidak memeriksa index, jadi tiga baris ini wajib ikut di-deploy):
+- `leaderboard`: `currentStreak desc, totalReadings desc, streakSince asc` (daftar leaderboard di klien).
+- `leaderboard`: `currentStreak asc, totalReadings asc` (hitungan kedua `GET /api/leaderboard/me`:
+  `currentStreak == s && totalReadings > t`).
+- `users`: `streak.lastActiveDate asc, streak.current asc` (cron reset streak: dua filter rentang
+  `streak.lastActiveDate < kemarin` dan `streak.current > 0`, diurutkan eksplisit dengan urutan yang sama).
 
 ### 5.4 Security Rules (inti)
 
@@ -393,9 +397,9 @@ Contoh lain: akun lama terakhir aktif 3 hari lalu + tamu hari ini → streak 1, 
 
 | Endpoint | Validasi | Efek |
 |---|---|---|
-| `POST /api/profile/nickname {nickname}` | terdaftar; `validateNickname` (3–20, `[A-Za-z0-9 _]`, trim, spasi ganda dirapikan, filter kata kasar); cooldown 7 hari dari `nicknameChangedAt` | Transaksi: hapus `nicknames/{lama}`, buat `nicknames/{baru}`, perbarui user + leaderboard, `nicknameChangedAt = now` |
-| `POST /api/profile/avatar {avatar \| null}` | terdaftar; data URL `image/webp`, maks 80 KB; cooldown 7 hari dari `avatarChangedAt` | Perbarui `avatar`, `avatarChangedAt = now`. Foto **tidak** disalin ke leaderboard. |
-| `POST /api/profile/settings {theme?, hideFromLeaderboard?}` | nilai valid; tema boleh untuk tamu | Sembunyi = hapus `leaderboard/{uid}`; tidak sembunyi = buat lagi dari data user |
+| `POST /api/profile/nickname {nickname}` | terdaftar (tamu → `NOT_REGISTERED`); sudah punya nickname (belum → `INVALID_REQUEST` "Lengkapi profil dulu."); `validateNickname` (3–20, `[A-Za-z0-9 _]`, trim, spasi ganda dirapikan, filter kata kasar) → `NICKNAME_INVALID`; `canChange(nicknameChangedAt, now)` gagal → `COOLDOWN` dengan `availableAt`; dipakai pemain lain → `NICKNAME_TAKEN` | Satu transaksi: hapus `nicknames/{lama}` (kalau key-nya berubah dan masih milik pemain ini), buat `nicknames/{baru}`, perbarui user + leaderboard (`leaderboardDocFor`), `nicknameChangedAt = now`. Ganti huruf besar/kecil saja dihitung sebagai penggantian (key tetap). Mengirim nickname yang sama persis tidak mengubah apa pun (aman diulang). Respons `{ nickname, nextChangeAt }` (ISO). |
+| `POST /api/profile/avatar {avatar \| null}` | terdaftar (tamu → `NOT_REGISTERED`); diawali `data:image/webp;base64,`, base64 valid, hasil decode ≤ 80 × 1024 byte, dan berkepala WebP (`RIFF....WEBP`), selain itu `AVATAR_INVALID`; cooldown 7 hari dari `avatarChangedAt` | Perbarui `avatar`, `avatarChangedAt = now`. `null` = hapus foto, juga dihitung sebagai penggantian. Mengirim nilai yang sama dengan yang tersimpan tidak mengubah apa pun. Foto **tidak pernah** ditulis ke leaderboard. Respons `{ nextChangeAt }` (ISO). |
+| `POST /api/profile/settings {theme?, hideFromLeaderboard?}` | minimal satu field; `theme` ∈ `auto \| fajar \| malam \| arcade`; `hideFromLeaderboard` boolean; tema boleh untuk tamu, tamu yang mengirim `hideFromLeaderboard` → `NOT_REGISTERED` | Satu transaksi (dokumen user dibuat malas kalau belum ada). Sembunyi = hapus `leaderboard/{uid}`; tidak sembunyi = buat lagi lewat `leaderboardDocFor`. Respons `{ theme, hideFromLeaderboard }`. |
 | `POST /api/account/delete {confirm: "HAPUS"}` | terdaftar (tamu → `NOT_REGISTERED`); `confirm` harus persis `"HAPUS"` (selain itu `INVALID_REQUEST`); token baru: `now − auth_time ≤ 5 menit`, selain itu `REAUTH_REQUIRED` tanpa menghapus apa pun | Satu transaksi: hapus `users/{uid}`, `nicknames/{lower}` (hanya kalau masih milik pemain ini), dan `leaderboard/{uid}`. Setelah itu `admin.auth().deleteUser(uid)`; user yang sudah tidak ada dianggap berhasil, galat lain → `INTERNAL` dan klien boleh mengulang. Respons `{ "deleted": true }`. Klien kembali menjadi tamu baru. |
 
 Ganti password tidak lewat API: klien memanggil `reauthenticateWithCredential` lalu `updatePassword`. Hanya tampil
@@ -416,8 +420,13 @@ Fungsi murni `nextStreak(prev, today)`:
 
 Streak yang sudah putus tidak boleh tetap tampil tinggi di leaderboard. Ada dua lapis penjagaan:
 1. **Cron harian** (`vercel.json`, jadwal `5 17 * * *` UTC = 00.05 WIB) memanggil `GET /api/cron/reset-streaks`
-   dengan header `Authorization: Bearer ${CRON_SECRET}`. Endpoint ini mengubah `currentStreak` menjadi 0 untuk semua
-   dokumen leaderboard (dan `users.streak.current`) yang `lastActiveDate < kemarin`, secara bertahap (batch 400).
+   dengan header `Authorization: Bearer ${CRON_SECRET}`. Header yang tidak cocok, atau `CRON_SECRET` kosong/tidak ada,
+   dijawab 401 `UNAUTHENTICATED`. Endpoint ini mencari `users` dengan `streak.lastActiveDate < kemarin` (WIB dari
+   `now`) dan `streak.current > 0` (index di §5.3), berhalaman 200 user dengan `startAfter`. Tiap halaman adalah satu
+   transaksi (paling banyak 400 tulis) yang membaca ulang user-nya, lalu mengubah `streak.current = 0` dan
+   `leaderboard/{uid}.currentStreak = 0` kalau dokumennya ada. `best` dan `since` tidak disentuh. Karena dibaca ulang
+   dalam transaksi, pemain yang menyelesaikan level tepat saat cron berjalan tidak kehilangan streak barunya.
+   Respons `{ "reset": number }`.
    Catatan: cron di Vercel Hobby hanya dijamin jalan di dalam jam yang dijadwalkan.
 2. **Pengaman saat tampil**: klien dan `GET /api/leaderboard/me` menganggap streak 0 kalau `lastActiveDate < kemarin`
    (WIB), dan baris seperti itu dipindahkan ke bawah.
@@ -427,8 +436,13 @@ putus" di klien memakai jam perangkat (`useWibToday()`, dibaca ulang tiap 60 det
 berganti pada 00.00 WIB), sehingga jam HP yang salah hanya memengaruhi tampilan.
 
 Query leaderboard di klien: `orderBy currentStreak desc, totalReadings desc, streakSince asc, limit 50`.
-`GET /api/leaderboard/me` menghitung peringkat dengan count aggregation:
-`count(currentStreak > s) + count(currentStreak == s && totalReadings > t) + 1` (pendekatan, cukup untuk tampilan).
+`GET /api/leaderboard/me` (hanya pemain terdaftar; tamu → `NOT_REGISTERED`) menjawab `{ rank: null }` untuk pemain
+yang bersembunyi atau belum punya nickname. Selain itu `{ rank, shownStreak, totalReadings }`, dengan
+`shownStreak = effectiveStreak(baris leaderboard, tanggal WIB dari now)` dan peringkat dari count aggregation:
+`count(currentStreak > s) + count(currentStreak == s && totalReadings > t) + 1`, dengan `s = shownStreak` dan
+`t = totalReadings` (pendekatan, cukup untuk tampilan). Kalau baris pemain sendiri masih menyimpan streak yang sudah
+putus, baris itu ikut terhitung di suku pertama, jadi dikurangi 1. Baris pemain lain yang streak-nya putus tetap
+dihitung dengan nilai tersimpannya sampai cron berjalan.
 
 ## 7. Pengenal suara
 

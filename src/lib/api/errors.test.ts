@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiError, logRouteError } from "./errors";
+import { apiError, cooldownError, logRouteError } from "./errors";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -31,5 +31,20 @@ describe("logRouteError", () => {
     logRouteError("POST /api/runs/{runId}/complete", { uid: "u1", token: "secret-token" });
 
     expect(log.mock.calls[0]).toEqual(["[POST /api/runs/{runId}/complete] NonError: object"]);
+  });
+});
+
+describe("cooldownError", () => {
+  it("is COOLDOWN 429 with the WIB long date and availableAt as ISO", async () => {
+    const availableAt = new Date("2026-12-21T03:00:00Z");
+    const res = cooldownError(availableAt);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({
+      error: {
+        code: "COOLDOWN",
+        message: "Bisa diganti lagi pada Senin, 21 Des 2026.",
+        availableAt: "2026-12-21T03:00:00.000Z",
+      },
+    });
   });
 });

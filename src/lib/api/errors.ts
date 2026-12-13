@@ -1,3 +1,5 @@
+import { formatWibLongDate } from "@/lib/time/wib";
+
 export type ApiErrorCode =
   | "UNAUTHENTICATED"
   | "INVALID_REQUEST"
@@ -50,3 +52,10 @@ export const NICKNAME_INVALID_MESSAGE = {
   FORMAT: "Nickname 3–20 karakter: huruf, angka, spasi, atau _.",
   BLOCKED: "Nickname ini tidak bisa dipakai.",
 } as const;
+
+/** `COOLDOWN` (429) for a nickname or avatar change refused until `availableAt` (ARCHITECTURE §6). */
+export function cooldownError(availableAt: Date): Response {
+  return apiError("COOLDOWN", `Bisa diganti lagi pada ${formatWibLongDate(availableAt)}.`, {
+    availableAt: availableAt.toISOString(),
+  });
+}
