@@ -100,7 +100,11 @@ const MSG = {
   notConnected: "Belum tersambung. Muat ulang halaman lalu coba lagi.",
   notSignedIn: "Kamu belum masuk.",
   alreadyRegistered: "Akunmu sudah terdaftar.",
+  mergeFailed: "Kamu sudah masuk, tapi progres tamu belum berhasil digabung.",
 } as const;
+
+/** Merge errors where the ticket may still be unused: the network or the server failed. */
+const RETRYABLE_MERGE_ERRORS = new Set(["NETWORK", "INTERNAL"]);
 
 const ALREADY_IN_USE = new Set(["auth/email-already-in-use", "auth/credential-already-in-use"]);
 const BAD_PASSWORD = new Set([
@@ -158,14 +162,18 @@ async function signInAndMerge(
     return signInFailed(err);
   }
 
+  // Signed in from here on: a failure is reported as such, never by signing the player back out.
   let token: string;
   try {
     token = await credential.user.getIdToken();
-  } catch (err) {
-    return authFail(err);
+  } catch {
+    return fail(MSG.mergeFailed);
   }
-  const merged = await deps.apiPost("/api/account/merge", { ticketId: ticket.data.ticketId }, token);
-  return merged.ok ? { kind: "merged" } : fail(merged.error.message);
+  const merge = () => deps.apiPost("/api/account/merge", { ticketId: ticket.data.ticketId }, token);
+  let merged = await merge();
+  // The ticket only works once and only for this guest, so a lost response is retried once with the same ticket.
+  if (!merged.ok && RETRYABLE_MERGE_ERRORS.has(merged.error.code)) merged = await merge();
+  return merged.ok ? { kind: "merged" } : fail(MSG.mergeFailed);
 }
 
 /** After a guest was linked (same uid): publish it, save the local theme, then register the nickname if given. */

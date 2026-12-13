@@ -214,4 +214,59 @@ describe("AuthProvider account state", () => {
     expect(fake.signInAnonymously).toHaveBeenCalledTimes(1);
     expect(result.current.uid).toBe("g-late");
   });
+
+  it("refresh still publishes the linked user when the network drops after the link", async () => {
+    const user: FakeUser = {
+      uid: "u3",
+      isAnonymous: true,
+      email: null,
+      providerData: [],
+      getIdToken: async () => "t",
+      reload: vi.fn(async () => {
+        throw Object.assign(new Error("offline"), { code: "auth/network-request-failed" });
+      }),
+    };
+    fake.auth.currentUser = user;
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => fake.listener?.(user));
+    await waitFor(() => expect(result.current.uid).toBe("u3"));
+
+    user.isAnonymous = false;
+    user.providerData = [{ providerId: "google.com" }];
+    await act(async () => {
+      await expect(result.current.refresh()).rejects.toThrow("offline");
+    });
+    expect(result.current).toMatchObject({ isGuest: false, providers: ["google.com"] });
+  });
+
+  it("signOutToGuest never hands out the old user's token while the new guest signs in", async () => {
+    const member: FakeUser = { uid: "m3", isAnonymous: false, providerData: [], getIdToken: async () => "token-m3" };
+    fake.auth.currentUser = member;
+    // The "signed out" event has not arrived yet when signOut() resolves.
+    fake.signOut.mockImplementation(async () => {
+      fake.auth.currentUser = null;
+    });
+    const pending = deferred<{ user: FakeUser }>();
+    fake.signInAnonymously.mockReturnValueOnce(pending.promise);
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => fake.listener?.(member));
+    await waitFor(() => expect(result.current.uid).toBe("m3"));
+
+    let signedOut!: Promise<void>;
+    act(() => {
+      signedOut = result.current.signOutToGuest();
+    });
+    await act(async () => {});
+    const token = result.current.getIdToken();
+
+    const fresh = guest("g-after");
+    await act(async () => {
+      fake.auth.currentUser = fresh;
+      pending.resolve({ user: fresh });
+      await signedOut;
+    });
+    await expect(token).resolves.toBe("token-g-after");
+    expect(fake.signInAnonymously).toHaveBeenCalledTimes(1);
+  });
 });

@@ -252,14 +252,48 @@ describe("signInWithEmail / signInWithGoogle", () => {
   });
 
   it("merge failure after sign in still leaves the player signed in and reports the error", async () => {
-    const { deps, responses, auth, raw } = makeDeps({ guestCompletedIds: [1] });
-    const message = "Penggabungan progres tidak berlaku lagi. Coba masuk sekali lagi.";
-    responses["/api/account/merge"] = { ok: false, error: { code: "MERGE_TICKET_INVALID", message } };
+    const { deps, responses, auth, raw, apiPost } = makeDeps({ guestCompletedIds: [1] });
+    responses["/api/account/merge"] = {
+      ok: false,
+      error: { code: "MERGE_TICKET_INVALID", message: "Penggabungan progres tidak berlaku lagi. Coba masuk sekali lagi." },
+    };
     await expect(signInWithEmail({ email: "a@contoh.id", password: "rahasia123" }, deps)).resolves.toEqual({
       kind: "error",
-      message,
+      message: "Kamu sudah masuk, tapi progres tamu belum berhasil digabung.",
     });
     expect(auth.currentUser?.uid).toBe("member");
+    expect(raw.signOutToGuest).not.toHaveBeenCalled();
+    // An invalid ticket is not retried.
+    expect(apiPost.mock.calls.filter(([path]) => path === "/api/account/merge")).toHaveLength(1);
+  });
+
+  it("a merge lost to the network is retried once with the same ticket", async () => {
+    const { deps, apiPost } = makeDeps({ guestCompletedIds: [1] });
+    apiPost.mockImplementation(async (path: string, _body: unknown, token: string) => {
+      calls.push(`POST ${path} as ${token}`);
+      if (path === "/api/account/merge-ticket") return { ok: true, data: { ticketId: "ticket-1" } };
+      const attempts = calls.filter((c) => c.startsWith("POST /api/account/merge as")).length;
+      return attempts === 1
+        ? { ok: false, error: { code: "NETWORK", message: "Tidak ada koneksi. Coba lagi." } }
+        : { ok: true, data: { merged: true } };
+    });
+    await expect(signInWithEmail({ email: "a@contoh.id", password: "rahasia123" }, deps)).resolves.toEqual({
+      kind: "merged",
+    });
+    expect(apiPost.mock.calls.filter(([path]) => path === "/api/account/merge")).toEqual([
+      ["/api/account/merge", { ticketId: "ticket-1" }, "token-member"],
+      ["/api/account/merge", { ticketId: "ticket-1" }, "token-member"],
+    ]);
+  });
+
+  it("a merge that fails twice reports it without promising a retry merges", async () => {
+    const { deps, responses, apiPost, raw } = makeDeps({ guestCompletedIds: [1] });
+    responses["/api/account/merge"] = { ok: false, error: { code: "INTERNAL", message: "Terjadi gangguan. Coba lagi." } };
+    await expect(signInWithEmail({ email: "a@contoh.id", password: "rahasia123" }, deps)).resolves.toEqual({
+      kind: "error",
+      message: "Kamu sudah masuk, tapi progres tamu belum berhasil digabung.",
+    });
+    expect(apiPost.mock.calls.filter(([path]) => path === "/api/account/merge")).toHaveLength(2);
     expect(raw.signOutToGuest).not.toHaveBeenCalled();
   });
 

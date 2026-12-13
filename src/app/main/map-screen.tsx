@@ -11,6 +11,7 @@ import { Toast } from "@/components/ui/toast";
 import { useAuth } from "@/lib/firebase/auth-provider";
 import { usePlayer } from "@/lib/firebase/use-player";
 import { displayStreak, streakAtRisk } from "@/lib/game/streak";
+import { useApplyAccountTheme } from "@/lib/theme/use-account-theme";
 import { useWibToday } from "@/lib/time/use-wib-today";
 
 /**
@@ -20,6 +21,7 @@ import { useWibToday } from "@/lib/time/use-wib-today";
 export function MapScreen() {
   const { uid, ready } = useAuth();
   const { player, loading, error } = usePlayer();
+  useApplyAccountTheme(player); // a registered player's account theme wins once, right after signing in
   const today = useWibToday();
   const [funfactLevel, setFunfactLevel] = useState<Level | null>(null);
 

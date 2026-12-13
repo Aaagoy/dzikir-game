@@ -1,16 +1,25 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeContext, type ThemeContextValue } from "@/lib/theme/theme-provider";
 import type { ThemePref } from "@/lib/theme/resolve";
 
-const accountTheme = vi.hoisted(() => ({ onChange: vi.fn() }));
-vi.mock("@/lib/theme/use-account-theme", () => ({ useAccountTheme: () => accountTheme }));
+// The real save hook runs; only its dependencies are faked. usePlayer must never be called (no Firestore on home).
+const fake = vi.hoisted(() => ({
+  auth: { uid: "member-1" as string | null, isGuest: false, getIdToken: async () => "token-member-1" },
+  apiPost: vi.fn(),
+  usePlayer: vi.fn(),
+}));
+vi.mock("@/lib/firebase/auth-provider", () => ({ useAuth: () => fake.auth }));
+vi.mock("@/lib/api/client", () => ({ apiPost: fake.apiPost }));
+vi.mock("@/lib/firebase/use-player", () => ({ usePlayer: fake.usePlayer }));
 
 import { ThemePicker } from "./theme-picker";
 
 function renderPicker(pref: ThemePref = "auto") {
-  accountTheme.onChange.mockReset();
+  fake.apiPost.mockReset();
+  fake.apiPost.mockResolvedValue({ ok: true, data: {} });
+  fake.usePlayer.mockReset();
   const setPref = vi.fn();
   const value: ThemeContextValue = { pref, resolved: { theme: "fajar", variant: "day" }, setPref };
   const view = render(
@@ -20,6 +29,10 @@ function renderPicker(pref: ThemePref = "auto") {
   );
   return { setPref, value, view };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("ThemePicker", () => {
   it("offers the four choices as a radio group with the current one checked", () => {
@@ -65,15 +78,23 @@ describe("ThemePicker", () => {
     expect(document.activeElement).toBe(screen.getByRole("radio", { name: /Arcade Pixel/ }));
   });
 
-  it("after setPref, hands the choice to the account theme (saved to the account for registered players)", async () => {
-    const user = userEvent.setup();
+  it("after setPref, saves the last choice to a registered player's account once the picks settle", async () => {
+    vi.useFakeTimers();
     const { setPref } = renderPicker("auto");
-    await user.click(screen.getByRole("radio", { name: /Malam Berbintang/ }));
-    expect(accountTheme.onChange).toHaveBeenCalledWith("malam");
-    expect(setPref.mock.invocationCallOrder[0]).toBeLessThan(accountTheme.onChange.mock.invocationCallOrder[0]);
+    fireEvent.click(screen.getByRole("radio", { name: /Malam Berbintang/ }));
+    expect(setPref).toHaveBeenCalledWith("malam");
+    fireEvent.keyDown(screen.getByRole("radio", { name: /Otomatis/ }), { key: "ArrowRight" });
+    expect(setPref).toHaveBeenLastCalledWith("fajar");
+    expect(fake.apiPost).not.toHaveBeenCalled(); // debounced
 
-    screen.getByRole("radio", { name: /Otomatis/ }).focus();
-    await user.keyboard("{ArrowRight}");
-    expect(accountTheme.onChange).toHaveBeenLastCalledWith("fajar");
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(fake.apiPost).toHaveBeenCalledTimes(1);
+    expect(fake.apiPost).toHaveBeenCalledWith("/api/profile/settings", { theme: "fajar" }, "token-member-1");
+  });
+
+  it("does not call usePlayer, so the static home page loads no Firestore", () => {
+    renderPicker("auto");
+    fireEvent.click(screen.getByRole("radio", { name: /Arcade Pixel/ }));
+    expect(fake.usePlayer).not.toHaveBeenCalled();
   });
 });

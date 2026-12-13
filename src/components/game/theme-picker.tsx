@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 import type { ThemeName, ThemePref, ThemeVariant } from "@/lib/theme/resolve";
 import { useTheme } from "@/lib/theme/theme-provider";
-import { useAccountTheme } from "@/lib/theme/use-account-theme";
+import { useSaveAccountTheme } from "@/lib/theme/use-account-theme";
 
 type Sky = { theme: ThemeName; variant: ThemeVariant };
 
@@ -61,7 +61,7 @@ function Preview({ skies }: { skies: Sky[] }) {
 /** The four theme choices as a radio group (WAI-ARIA pattern: arrow keys move and select, one tab stop). */
 export function ThemePicker() {
   const { pref, setPref } = useTheme();
-  const { onChange } = useAccountTheme();
+  const { onChange } = useSaveAccountTheme();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   function choose(next: ThemePref) {

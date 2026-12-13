@@ -8,10 +8,14 @@ import { EMPTY_STREAK } from "@/lib/game/streak";
 const fake = vi.hoisted(() => ({
   auth: { uid: "guest-1" as string | null, isGuest: true, ready: true, getIdToken: async () => "t" },
   player: { player: null as unknown, loading: false, error: false },
+  setPref: vi.fn(),
 }));
 
 vi.mock("@/lib/firebase/auth-provider", () => ({ useAuth: () => fake.auth }));
 vi.mock("@/lib/firebase/use-player", () => ({ usePlayer: () => fake.player }));
+vi.mock("@/lib/theme/theme-provider", () => ({
+  useTheme: () => ({ pref: "auto", resolved: { theme: "fajar", variant: "day" }, setPref: fake.setPref }),
+}));
 
 import { MapScreen } from "./map-screen";
 
@@ -44,6 +48,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-13T03:00:00Z"));
   fake.auth = { uid: "guest-1", isGuest: true, ready: true, getIdToken: async () => "t" };
   fake.player = { player: guest({}), loading: false, error: false };
+  fake.setPref.mockReset();
 });
 
 afterEach(() => {
@@ -52,6 +57,25 @@ afterEach(() => {
 });
 
 describe("MapScreen", () => {
+  it("applies a registered player's account theme once per uid", () => {
+    fake.auth = { uid: "member-map", isGuest: false, ready: true, getIdToken: async () => "t" };
+    fake.player = { player: { ...toPlayerView({ theme: "malam" }, false) }, loading: false, error: false };
+    const first = render(<MapScreen />);
+    expect(fake.setPref).toHaveBeenCalledTimes(1);
+    expect(fake.setPref).toHaveBeenCalledWith("malam");
+    first.unmount();
+
+    // Coming back to the map later in the session does not apply it again.
+    render(<MapScreen />);
+    expect(fake.setPref).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a guest's theme alone", () => {
+    fake.player = { player: guest({ theme: "arcade" }), loading: false, error: false };
+    render(<MapScreen />);
+    expect(fake.setPref).not.toHaveBeenCalled();
+  });
+
   it("shows a loading state until auth and the player doc are ready", () => {
     fake.auth = { ...fake.auth, ready: false };
     fake.player = { player: null, loading: true, error: false };

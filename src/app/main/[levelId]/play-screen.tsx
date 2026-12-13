@@ -23,6 +23,7 @@ import { apiPost, type ApiResult } from "@/lib/api/client";
 import { SignInError } from "@/lib/firebase/auth-errors";
 import { useAuth } from "@/lib/firebase/auth-provider";
 import { usePlayer } from "@/lib/firebase/use-player";
+import { useApplyAccountTheme } from "@/lib/theme/use-account-theme";
 import {
   initialPlayState,
   NO_RESEND_CODES,
@@ -118,6 +119,7 @@ function PlayLevel({ level }: { level: Level }) {
   const router = useRouter();
   const { ready, isGuest, getIdToken } = useAuth();
   const { player } = usePlayer();
+  useApplyAccountTheme(player);
   const reduceMotion = useReducedMotion();
   const [state, reactDispatch] = useReducer(playReducer, level, initialPlayState);
   const [mic, setMic] = useState<MicState>("idle");

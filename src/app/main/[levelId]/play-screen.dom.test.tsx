@@ -63,6 +63,9 @@ vi.mock("@/lib/firebase/use-player", () => ({
     loading: false,
   }),
 }));
+vi.mock("@/lib/theme/theme-provider", () => ({
+  useTheme: () => ({ pref: "auto", resolved: { theme: "fajar", variant: "day" }, setPref: () => {} }),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: fake.push }) }));
 // No finish delay in tests: the reduced-motion path completes at once.
 vi.mock("motion/react", async (importOriginal) => ({

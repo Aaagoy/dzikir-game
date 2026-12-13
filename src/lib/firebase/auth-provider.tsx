@@ -109,15 +109,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const current = getFirebase().auth.currentUser ?? userRef.current;
     if (!current) return;
-    await current.getIdToken(true);
-    await current.reload();
-    const latest = getFirebase().auth.currentUser ?? current;
-    userRef.current = latest;
-    setView(toUserView(latest));
+    try {
+      await current.getIdToken(true);
+      await current.reload();
+    } finally {
+      // Publish even if the network dropped: a successful link already updated the user object in place.
+      const latest = getFirebase().auth.currentUser ?? current;
+      userRef.current = latest;
+      setView(toUserView(latest));
+    }
   }, []);
 
   const signOutToGuest = useCallback(async () => {
+    const previous = userRef.current;
     await signOut(getFirebase().auth);
+    // Until the "signed out" event arrives, getIdToken() must not hand out the old (maybe just deleted) user's token.
+    if (userRef.current === previous) userRef.current = null;
     // The listener's "signed out" path may already have started the guest sign-in; signIn() then shares it, so
     // exactly one new anonymous user is created whichever comes first.
     try {

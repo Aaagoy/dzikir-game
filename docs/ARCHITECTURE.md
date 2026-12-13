@@ -119,6 +119,7 @@ src/
     speech/support.ts               Cek WASM SIMD, AudioWorklet, getUserMedia
     speech/create-worker.ts         new Worker(...) untuk recognizer.worker.ts
     theme/                          Resolusi tema (auto → fajar/malam), provider
+    theme/use-account-theme.ts      useApplyAccountTheme(player) dan useSaveAccountTheme(): tema ikut akun (§8)
   workers/
     recognizer.worker.ts            ORT + Tilawa, penghitung bacaan
   components/                       Komponen UI (lihat DESIGN-SYSTEM §5)
@@ -364,7 +365,8 @@ Sisi klien (`src/lib/firebase/account.ts`). Setiap fungsi menerima `deps` (fungs
 - Progres tamu dibaca dari `usePlayer().player.completedIds`. Kalau belum terbaca, gabung tetap dijalankan supaya aman
   (tamu tanpa dokumen hanya menandai tiket terpakai).
 - Tiket diminta selagi masih tamu, sebelum masuk. Kalau tiket gagal, tidak jadi masuk sehingga progres tamu aman.
-  Kalau merge gagal setelah masuk, pemain tetap masuk dan galatnya dilaporkan.
+  Kalau merge gagal setelah masuk, pemain tetap masuk. Galat `NETWORK`/`INTERNAL` diulang sekali dengan tiket yang
+  sama. Kalau tetap gagal, pesannya "Kamu sudah masuk, tapi progres tamu belum berhasil digabung."
 - Setelah link berhasil: `refresh()` (token baru + `reload`, supaya `isGuest` berubah), lalu `register`. Galat apa pun
   dari `register` setelah link memberi `needs-nickname` (akun sudah terdaftar, tinggal lengkapi profil).
 - Email yang sudah terdaftar saat daftar: masuk dengan password yang sama. Password salah →
@@ -598,10 +600,17 @@ cara mengizinkan ulang.
 
 - `<html data-theme="fajar|malam|arcade" data-variant="day|night">`. Token warna per tema ada di CSS (DESIGN-SYSTEM §3).
 - Preferensi (`auto|fajar|malam|arcade`) disimpan di `localStorage["jariyah:theme"]`. Untuk pemain terdaftar, nilai
-  di `users.theme` menang saat login, lalu disalin ke localStorage (`useAccountTheme`, sekali per uid per sesi).
-  Pilihan lokal tamu tidak pernah ditimpa. Saat tamu menautkan akun (uid sama), pilihan lokalnya disimpan ke akun,
-  karena dokumen akun baru masih berisi default. Pilihan baru pemain terdaftar dikirim ke `POST /api/profile/settings`
-  tanpa menunggu; kalau gagal diabaikan, karena pilihan lokal tetap berlaku.
+  di `users.theme` menang saat login, lalu disalin ke localStorage. Kodenya di `src/lib/theme/use-account-theme.ts`,
+  dibagi dua supaya halaman tanpa data pemain (beranda) tidak memuat Firestore:
+  - `useApplyAccountTheme(player)` menerapkan tema akun sekali per uid per sesi. Hook ini menerima `PlayerView` dari
+    pemanggil dan tidak membuka listener sendiri. Dipasang di komponen yang sudah memanggil `usePlayer`: peta level
+    (`/main`), layar main (`/main/[levelId]`), dan nanti `/profil`. Pilihan lokal tamu tidak pernah ditimpa. Uid yang
+    tadinya tamu lalu menautkan akun juga tidak ditimpa dan tidak disimpan ulang di sini.
+  - `useSaveAccountTheme()` dipakai `ThemePicker` (hanya `useAuth` + `apiPost`). Setelah `setPref`, pilihan pemain
+    terdaftar dikirim ke `POST /api/profile/settings` dengan jeda sekitar 500 ms (pilihan terakhir yang dikirim; yang
+    masih menunggu dikirim saat komponen dilepas). Galat diabaikan, karena pilihan lokal tetap berlaku.
+  - Saat tamu menautkan akun (uid sama), alur akun (`account.ts`) menyimpan tema lokalnya ke akun satu kali, karena
+    dokumen akun baru masih berisi default.
 - Script inline kecil di `<head>` membaca localStorage dan jam lokal lalu men-set atribut sebelum halaman tampil,
   supaya tidak berkedip.
 - Resolusi: `resolveTheme(pref, localDate)`. Siang = 04.30–17.59 waktu lokal HP. `auto` → siang `fajar`, malam `malam`.
