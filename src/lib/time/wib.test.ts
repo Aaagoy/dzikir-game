@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, toWibDate } from "./wib";
+import { addDays, formatWibLongDate, toWibDate } from "./wib";
 
 describe("toWibDate", () => {
   it("stays on the same day just before midnight WIB", () => {
@@ -19,5 +19,14 @@ describe("addDays", () => {
   });
   it("returns the same date for 0", () => {
     expect(addDays("2026-12-13", 0)).toBe("2026-12-13");
+  });
+});
+
+describe("formatWibLongDate", () => {
+  it("formats Senin, 21 Des 2026", () => {
+    expect(formatWibLongDate(new Date("2026-12-21T03:00:00Z"))).toBe("Senin, 21 Des 2026");
+  });
+  it("uses the WIB date across UTC midnight", () => {
+    expect(formatWibLongDate(new Date("2026-12-20T17:30:00Z"))).toBe("Senin, 21 Des 2026");
   });
 });

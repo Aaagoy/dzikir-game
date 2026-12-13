@@ -16,3 +16,13 @@ export function addDays(ymd: string, n: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+
+const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** Long Indonesian date of an instant in WIB, e.g. "Senin, 21 Des 2026". */
+export function formatWibLongDate(d: Date): string {
+  const [y, m, day] = toWibDate(d).split("-").map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+  return `${DAY_NAMES[weekday]}, ${day} ${MONTH_NAMES[m - 1]} ${y}`;
+}
