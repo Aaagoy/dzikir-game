@@ -9,8 +9,9 @@ function daysBetween(from: string, to: string): number {
 
 /** Merges two streaks, each a range of consecutive days [since, lastActiveDate]. Pure. */
 export function mergeStreak(a: Streak, b: Streak): Streak {
-  if (a.lastActiveDate === null || a.since === null) return { ...b };
-  if (b.lastActiveDate === null || b.since === null) return { ...a };
+  const best0 = Math.max(a.best, b.best);
+  if (a.lastActiveDate === null || a.since === null) return { ...b, best: best0 };
+  if (b.lastActiveDate === null || b.since === null) return { ...a, best: best0 };
 
   const [older, newer] = a.lastActiveDate <= b.lastActiveDate ? [a, b] : [b, a];
   const best = Math.max(a.best, b.best);

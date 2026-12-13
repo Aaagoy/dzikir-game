@@ -1,39 +1,56 @@
 /**
- * Modest list of common Indonesian and English profanity and slurs.
- * Matched against the lowercase nickname with spaces and "_" removed, so keep entries long enough
- * not to hit ordinary names. Religious terms are intentionally not listed.
+ * Modest list of common Indonesian and English profanity and slurs. Religious terms are intentionally not listed.
+ *
+ * Two tiers, to avoid blocking ordinary names (e.g. "Mashitah", "Mas Hitam", "Pasukan"):
+ * - token words match only as a whole word of the name (split on spaces and "_");
+ * - substring words (long and unambiguous) also match inside the name with spaces and "_" removed.
  */
-export const NICKNAME_BLOCKLIST: readonly string[] = [
+export const NICKNAME_TOKEN_BLOCKLIST: readonly string[] = [
+  // Indonesian
+  "asu",
+  "memek",
+  "tolol",
+  "ngewe",
+  "bokep",
+  "peler",
+  "titit",
+  "pukimak",
+  // English
+  "fuck",
+  "shit",
+  "bitch",
+  "pussy",
+  "cunt",
+  "whore",
+  "slut",
+  "nigga",
+];
+
+export const NICKNAME_SUBSTRING_BLOCKLIST: readonly string[] = [
   // Indonesian
   "anjing",
   "bangsat",
   "bajingan",
   "kontol",
-  "memek",
   "ngentot",
   "jancok",
   "jancuk",
   "kampret",
-  "tolol",
   "goblok",
   "brengsek",
   "pelacur",
   "bencong",
   "keparat",
   "cukimai",
+  "pukimak",
+  "pantek",
   // English
-  "fuck",
-  "shit",
-  "bitch",
   "asshole",
   "dickhead",
-  "pussy",
-  "cunt",
-  "whore",
-  "slut",
   "nigger",
-  "nigga",
   "faggot",
   "retard",
   "bastard",
 ];
+
+export const NICKNAME_BLOCKLIST: readonly string[] = [...NICKNAME_TOKEN_BLOCKLIST, ...NICKNAME_SUBSTRING_BLOCKLIST];

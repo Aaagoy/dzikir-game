@@ -35,6 +35,12 @@ describe("mergeStreak", () => {
     expect(mergeStreak(a, EMPTY_STREAK)).toEqual(a);
     expect(mergeStreak(EMPTY_STREAK, EMPTY_STREAK)).toEqual(EMPTY_STREAK);
   });
+  it("empty side still keeps the higher best", () => {
+    const a = s(1, 4, "2026-12-14", "2026-12-14");
+    const withBest = { ...EMPTY_STREAK, best: 9 };
+    expect(mergeStreak(withBest, a)).toEqual({ ...a, best: 9 });
+    expect(mergeStreak(a, withBest)).toEqual({ ...a, best: 9 });
+  });
   it("takes the highest best even when ranges are disjoint", () => {
     const a = s(2, 40, "2026-11-01", "2026-10-31");
     const b = s(1, 1, "2026-12-14", "2026-12-14");

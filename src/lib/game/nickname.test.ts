@@ -33,4 +33,15 @@ describe("validateNickname", () => {
       expect(validateNickname(n).ok, n).toBe(true);
     }
   });
+
+  it("does not block names that merely contain a short listed word", () => {
+    for (const n of ["Mashitah", "Mashitoh", "Kashita", "Mas Hitam", "Analisa", "Assalam", "Pasukan", "Abu_Bakar 99", "Ali"]) {
+      expect(validateNickname(n).ok, n).toBe(true);
+    }
+  });
+  it("blocks leetspeak, token-only words, and long words", () => {
+    for (const n of ["k0nt0l", "Pukimak", "asu", "si_asu", "Bang Sat", "Ngewe 99", "sh1t"]) {
+      expect(validateNickname(n), n).toEqual({ ok: false, reason: "BLOCKED" });
+    }
+  });
 });
