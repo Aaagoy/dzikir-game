@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 import type { ThemeName, ThemePref, ThemeVariant } from "@/lib/theme/resolve";
 import { useTheme } from "@/lib/theme/theme-provider";
+import { useAccountTheme } from "@/lib/theme/use-account-theme";
 
 type Sky = { theme: ThemeName; variant: ThemeVariant };
 
@@ -60,14 +61,20 @@ function Preview({ skies }: { skies: Sky[] }) {
 /** The four theme choices as a radio group (WAI-ARIA pattern: arrow keys move and select, one tab stop). */
 export function ThemePicker() {
   const { pref, setPref } = useTheme();
+  const { onChange } = useAccountTheme();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  function choose(next: ThemePref) {
+    setPref(next);
+    onChange(next); // saved to the account too for a registered player
+  }
 
   function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (step === 0) return;
     e.preventDefault();
     const next = (index + step + OPTIONS.length) % OPTIONS.length;
-    setPref(OPTIONS[next].pref);
+    choose(OPTIONS[next].pref);
     refs.current[next]?.focus();
   }
 
@@ -85,7 +92,7 @@ export function ThemePicker() {
             role="radio"
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
-            onClick={() => setPref(o.pref)}
+            onClick={() => choose(o.pref)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={`flex min-h-11 flex-col gap-2 rounded-card border-(length:--border-width) bg-surface p-2 text-left text-ink shadow-card ${
               checked ? "border-ink" : "border-surface-border"

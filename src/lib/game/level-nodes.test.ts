@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { levelNodeStates } from "./level-nodes";
-import type { PlayerView } from "./player";
+import { toPlayerView, type PlayerView } from "./player";
 import { EMPTY_STREAK } from "./streak";
 
 const player = (completedIds: number[], isGuest = true): PlayerView => ({
+  ...toPlayerView(undefined, isGuest),
   completedIds,
   streak: EMPTY_STREAK,
   totalReadings: 0,

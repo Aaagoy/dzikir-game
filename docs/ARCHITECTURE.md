@@ -89,19 +89,21 @@ src/
     firebase/client.ts              Inisialisasi SDK klien (app + Auth saja, tanpa Firestore)
     firebase/firestore.ts           getDb(): Firestore klien, hanya dimuat oleh usePlayer
     firebase/admin.ts               Inisialisasi firebase-admin (server saja; menolak env emulator di produksi)
-    firebase/auth-provider.tsx      Login anonim otomatis, useAuth(); getIdToken() mencoba login tamu sekali lagi
-    firebase/auth-errors.ts         SignInError: login tamu gagal lagi (layar main minta muat ulang)
+    firebase/auth-provider.tsx      Login anonim otomatis, useAuth(); getIdToken() mencoba login tamu sekali lagi;
+                                    providers, email, refresh() setelah link, signOutToGuest()
+    firebase/auth-errors.ts         SignInError: login tamu gagal lagi; authErrorMessage(): kode auth/* -> pesan Indonesia
+    firebase/account.ts             Alur akun klien (daftar, masuk + gabung, reset, ganti password, hapus), useAccountDeps()
     firebase/use-player.ts          usePlayer(): onSnapshot users/{uid} (hanya baca), status loading/error
     api/auth.ts                     verifyRequest(): ambil & verifikasi ID token -> { uid, isGuest, authTime }
     api/leaderboard-doc.ts          leaderboardDocFor(): isi leaderboard/{uid} atau null (dipakai semua penulis)
     api/merge-ticket.ts             Tipe MergeTicket dan masa berlaku 10 menit
-    api/client.ts                   apiPost(): POST ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
+    api/client.ts                   apiPost() / apiGet(): ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
     api/errors.ts                   Bentuk error API seragam, cooldownError() untuk COOLDOWN
     game/streak.ts                  Fungsi murni: hitung streak
     game/play-machine.ts            Reducer murni layar main
     game/level-nodes.ts             Status tiap level di peta
     game/level-id.ts                parseLevelId(): segmen URL -> id level 1–20 atau null
-    game/player.ts                  Dokumen users/{uid} -> PlayerView
+    game/player.ts                  Dokumen users/{uid} -> PlayerView (progres + profil, nilai aman kalau field rusak)
     game/unlock.ts                  Level mana yang terbuka
     game/run-validation.ts          Cek durasi wajar
     game/cooldown.ts                Batas 7 hari
@@ -356,6 +358,24 @@ Masuk biasa. Tamu tanpa progres langsung masuk tanpa merge. Setelah merge, tampi
    - User Auth tamu dihapus lewat `admin.auth().deleteUser(guestUid)` (di luar transaksi; kalau gagal cukup dicatat).
 5. Logika penggabungan ditulis sebagai fungsi murni `mergeProgress(target, guest)` dan dites.
 
+Sisi klien (`src/lib/firebase/account.ts`). Setiap fungsi menerima `deps` (fungsi `firebase/auth`, `apiPost`, `auth`,
+`refresh`, `signOutToGuest`, progres tamu, tema lokal; `useAccountDeps()` merakitnya) dan mengembalikan union
+`ok | needs-nickname | merged | error`, tidak melempar galat.
+- Progres tamu dibaca dari `usePlayer().player.completedIds`. Kalau belum terbaca, gabung tetap dijalankan supaya aman
+  (tamu tanpa dokumen hanya menandai tiket terpakai).
+- Tiket diminta selagi masih tamu, sebelum masuk. Kalau tiket gagal, tidak jadi masuk sehingga progres tamu aman.
+  Kalau merge gagal setelah masuk, pemain tetap masuk dan galatnya dilaporkan.
+- Setelah link berhasil: `refresh()` (token baru + `reload`, supaya `isGuest` berubah), lalu `register`. Galat apa pun
+  dari `register` setelah link memberi `needs-nickname` (akun sudah terdaftar, tinggal lengkapi profil).
+- Email yang sudah terdaftar saat daftar: masuk dengan password yang sama. Password salah →
+  "Email ini sudah terdaftar. Masuk dengan password akun itu."
+- "Masuk dengan Google" untuk tamu juga memakai `linkWithPopup` lebih dulu (popup dibuka langsung dari ketukan, jadi
+  tidak diblokir browser). Akun Google yang sudah ada → jalur gabung lewat `signInWithCredential`. Akun Google baru →
+  uid tamu tetap, progres ikut, dan hasilnya `needs-nickname`.
+- Lupa password: pesannya selalu "Kalau email itu terdaftar, tautan reset sudah dikirim." Hanya galat yang tidak
+  membocorkan apa pun (format email, koneksi, terlalu banyak percobaan) yang ditampilkan.
+- Keluar = `signOutToGuest()`: `signOut`, lalu tepat satu tamu anonim baru (berbagi login tamu yang sedang berjalan).
+
 Rincian server:
 - Tiket valid kalau ada, belum dipakai, `expiresAt > now`, `guestUid` bukan pemanggil, dan user Auth tamu masih ada
   serta masih anonim (`getUser(guestUid).providerData` kosong). Pemeriksaan Auth berjalan sebelum transaksi (Auth tidak
@@ -578,7 +598,10 @@ cara mengizinkan ulang.
 
 - `<html data-theme="fajar|malam|arcade" data-variant="day|night">`. Token warna per tema ada di CSS (DESIGN-SYSTEM §3).
 - Preferensi (`auto|fajar|malam|arcade`) disimpan di `localStorage["jariyah:theme"]`. Untuk pemain terdaftar, nilai
-  di `users.theme` menang saat login, lalu disalin ke localStorage.
+  di `users.theme` menang saat login, lalu disalin ke localStorage (`useAccountTheme`, sekali per uid per sesi).
+  Pilihan lokal tamu tidak pernah ditimpa. Saat tamu menautkan akun (uid sama), pilihan lokalnya disimpan ke akun,
+  karena dokumen akun baru masih berisi default. Pilihan baru pemain terdaftar dikirim ke `POST /api/profile/settings`
+  tanpa menunggu; kalau gagal diabaikan, karena pilihan lokal tetap berlaku.
 - Script inline kecil di `<head>` membaca localStorage dan jam lokal lalu men-set atribut sebelum halaman tampil,
   supaya tidak berkedip.
 - Resolusi: `resolveTheme(pref, localDate)`. Siang = 04.30–17.59 waktu lokal HP. `auto` → siang `fajar`, malam `malam`.

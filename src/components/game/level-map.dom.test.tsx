@@ -2,10 +2,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_STREAK } from "@/lib/game/streak";
-import type { PlayerView } from "@/lib/game/player";
+import { toPlayerView, type PlayerView } from "@/lib/game/player";
 import { LevelMap } from "./level-map";
 
 const player = (completedIds: number[], isGuest = true): PlayerView => ({
+  ...toPlayerView(undefined, isGuest),
   completedIds,
   streak: EMPTY_STREAK,
   totalReadings: 0,

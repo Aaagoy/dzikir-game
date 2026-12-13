@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity, StrictMode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PlayerView } from "@/lib/game/player";
+import { toPlayerView, type PlayerView } from "@/lib/game/player";
 import { EMPTY_STREAK } from "@/lib/game/streak";
 
 const fake = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ beforeAll(() => {
 });
 
 const guest = (over: Partial<PlayerView>): PlayerView => ({
+  ...toPlayerView(undefined, true),
   completedIds: [],
   streak: EMPTY_STREAK,
   totalReadings: 0,

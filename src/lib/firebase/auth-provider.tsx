@@ -1,16 +1,42 @@
 "use client";
 
-import { onAuthStateChanged, signInAnonymously, type User } from "firebase/auth";
+import { onAuthStateChanged, signInAnonymously, signOut, type User } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SignInError } from "./auth-errors";
 import { getFirebase } from "./client";
+
+/** Sign-in providers the game offers (anonymous guests have none). */
+export type AccountProvider = "password" | "google.com";
 
 export type AuthValue = {
   uid: string | null;
   isGuest: boolean;
   ready: boolean;
+  /** Providers linked to the account; empty for a guest. "Ganti password" shows only with `password`. */
+  providers: AccountProvider[];
+  email: string | null;
   getIdToken(): Promise<string>;
+  /**
+   * Forces a new ID token and reloads the user, then publishes it again. Call it after linking a guest: the SDK
+   * mutates the same user object in place and fires no auth state change, so `isGuest` would stay stale otherwise.
+   */
+  refresh(): Promise<void>;
+  /** Signs out and resolves once the new, clean guest is signed in (PRD §4.4). */
+  signOutToGuest(): Promise<void>;
 };
+
+/** What the UI reads from a Firebase user, copied so an in-place mutation of the user shows as a new value. */
+type UserView = { uid: string; isGuest: boolean; providers: AccountProvider[]; email: string | null };
+
+function toUserView(user: User): UserView {
+  const providers: AccountProvider[] = [];
+  for (const { providerId } of user.providerData ?? []) {
+    if ((providerId === "password" || providerId === "google.com") && !providers.includes(providerId)) {
+      providers.push(providerId);
+    }
+  }
+  return { uid: user.uid, isGuest: user.isAnonymous, providers, email: user.email ?? null };
+}
 
 const AuthContext = createContext<AuthValue | null>(null);
 
@@ -19,7 +45,7 @@ const AuthContext = createContext<AuthValue | null>(null);
  * (sharing a sign-in already in flight) and throws `SignInError` when it fails again.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [view, setView] = useState<UserView | null>(null);
   const [ready, setReady] = useState(false);
   const userRef = useRef<User | null>(null);
   // Whether the first auth state is known: before that a sign-in could replace a persisted user.
@@ -51,12 +77,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         userRef.current = next;
         signingIn.current = null;
         readyRef.current = true;
-        setUser(next);
+        setView(toUserView(next));
         setReady(true);
         return;
       }
+      // A late "signed out" event after a new guest already exists (signOutToGuest signed in first): ignore it.
+      if (auth.currentUser) return;
       userRef.current = null;
-      setUser(null);
+      setView(null);
       if (signingIn.current) return;
       signIn().catch(() => {
         readyRef.current = true;
@@ -78,9 +106,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return current.getIdToken();
   }, [signIn]);
 
+  const refresh = useCallback(async () => {
+    const current = getFirebase().auth.currentUser ?? userRef.current;
+    if (!current) return;
+    await current.getIdToken(true);
+    await current.reload();
+    const latest = getFirebase().auth.currentUser ?? current;
+    userRef.current = latest;
+    setView(toUserView(latest));
+  }, []);
+
+  const signOutToGuest = useCallback(async () => {
+    await signOut(getFirebase().auth);
+    // The listener's "signed out" path may already have started the guest sign-in; signIn() then shares it, so
+    // exactly one new anonymous user is created whichever comes first.
+    try {
+      const guest = await signIn();
+      setView(toUserView(guest));
+    } catch {
+      // Offline: getIdToken() retries the guest sign-in when it is next needed.
+    }
+  }, [signIn]);
+
   const value = useMemo<AuthValue>(
-    () => ({ uid: user?.uid ?? null, isGuest: user?.isAnonymous ?? true, ready, getIdToken }),
-    [user, ready, getIdToken],
+    () => ({
+      uid: view?.uid ?? null,
+      isGuest: view?.isGuest ?? true,
+      ready,
+      providers: view?.providers ?? [],
+      email: view?.email ?? null,
+      getIdToken,
+      refresh,
+      signOutToGuest,
+    }),
+    [view, ready, getIdToken, refresh, signOutToGuest],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

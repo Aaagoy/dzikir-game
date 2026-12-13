@@ -9,6 +9,12 @@ describe("toPlayerView", () => {
       streak: EMPTY_STREAK,
       totalReadings: 0,
       isGuest: true,
+      nickname: null,
+      avatar: null,
+      hideFromLeaderboard: false,
+      theme: "auto",
+      nicknameChangedAt: null,
+      avatarChangedAt: null,
     });
   });
 
@@ -36,5 +42,56 @@ describe("toPlayerView", () => {
 
   it("ignores non-numeric level keys", () => {
     expect(toPlayerView({ levels: { "2": {}, abc: {} } }, true).completedIds).toEqual([2]);
+  });
+
+  it("reads the profile fields", () => {
+    const changed = new Date("2026-12-10T03:00:00.000Z");
+    const avatarAt = new Date("2026-12-11T03:00:00.000Z");
+    const avatar = "data:image/webp;base64,UklGRg==";
+    const view = toPlayerView(
+      {
+        nickname: "Hamba Allah",
+        avatar,
+        hideFromLeaderboard: true,
+        theme: "malam",
+        nicknameChangedAt: { toDate: () => changed },
+        avatarChangedAt: avatarAt,
+      },
+      false,
+    );
+    expect(view).toMatchObject({
+      nickname: "Hamba Allah",
+      avatar,
+      hideFromLeaderboard: true,
+      theme: "malam",
+      nicknameChangedAt: changed,
+      avatarChangedAt: avatarAt,
+    });
+  });
+
+  it("falls back to safe profile values for malformed fields", () => {
+    const view = toPlayerView(
+      {
+        nickname: 42,
+        avatar: "javascript:alert(1)",
+        hideFromLeaderboard: "yes",
+        theme: "neon",
+        nicknameChangedAt: "2026-12-10",
+        avatarChangedAt: { toDate: () => new Date("not a date") },
+      },
+      false,
+    );
+    expect(view).toMatchObject({
+      nickname: null,
+      avatar: null,
+      hideFromLeaderboard: false,
+      theme: "auto",
+      nicknameChangedAt: null,
+      avatarChangedAt: null,
+    });
+  });
+
+  it("treats an empty nickname as no nickname", () => {
+    expect(toPlayerView({ nickname: "" }, false).nickname).toBeNull();
   });
 });

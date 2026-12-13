@@ -1,3 +1,4 @@
+import { isThemePref, type ThemePref } from "@/lib/theme/resolve";
 import { EMPTY_STREAK, type Streak } from "./streak";
 
 export type PlayerView = {
@@ -5,7 +6,18 @@ export type PlayerView = {
   streak: Streak;
   totalReadings: number;
   isGuest: boolean;
+  /** Null for guests and for registered players who still have to complete their profile. */
+  nickname: string | null;
+  /** WebP data URL, shown only on the player's own profile and HUD (never on the leaderboard). */
+  avatar: string | null;
+  hideFromLeaderboard: boolean;
+  theme: ThemePref;
+  /** Null = never changed (the first nickname does not count). */
+  nicknameChangedAt: Date | null;
+  avatarChangedAt: Date | null;
 };
+
+const AVATAR_PREFIX = "data:image/webp;base64,";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,6 +39,19 @@ function toStreak(value: unknown): Streak {
   return { current, best, lastActiveDate: dateOrNull(value.lastActiveDate), since: dateOrNull(value.since) };
 }
 
+/** A Firestore `Timestamp` (anything with `toDate()`) or a `Date`, as a valid `Date`; otherwise null. */
+function timestampOrNull(value: unknown): Date | null {
+  let date: unknown = value;
+  if (isRecord(value) && typeof value.toDate === "function") {
+    try {
+      date = (value.toDate as () => unknown)();
+    } catch {
+      return null;
+    }
+  }
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
 /** Maps a raw `users/{uid}` document (or nothing, for a brand-new guest) to what the UI needs. */
 export function toPlayerView(doc: Record<string, unknown> | undefined, isGuest: boolean): PlayerView {
   const levels = doc && isRecord(doc.levels) ? doc.levels : {};
@@ -39,5 +64,11 @@ export function toPlayerView(doc: Record<string, unknown> | undefined, isGuest: 
     streak: toStreak(doc?.streak),
     totalReadings: nonNegativeInt(doc?.totalReadings) ?? 0,
     isGuest,
+    nickname: typeof doc?.nickname === "string" && doc.nickname.length > 0 ? doc.nickname : null,
+    avatar: typeof doc?.avatar === "string" && doc.avatar.startsWith(AVATAR_PREFIX) ? doc.avatar : null,
+    hideFromLeaderboard: doc?.hideFromLeaderboard === true,
+    theme: isThemePref(doc?.theme) ? doc.theme : "auto",
+    nicknameChangedAt: timestampOrNull(doc?.nicknameChangedAt),
+    avatarChangedAt: timestampOrNull(doc?.avatarChangedAt),
   };
 }

@@ -2,20 +2,30 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type FakeUser = { uid: string; isAnonymous: boolean; getIdToken(): Promise<string> };
+type FakeUser = {
+  uid: string;
+  isAnonymous: boolean;
+  email?: string | null;
+  providerData?: { providerId: string }[];
+  getIdToken(forceRefresh?: boolean): Promise<string>;
+  reload?(): Promise<void>;
+};
 
 const fake = vi.hoisted(() => ({
   listener: null as ((user: unknown) => void) | null,
   signInAnonymously: vi.fn(),
+  signOut: vi.fn(),
+  auth: { currentUser: null as unknown },
 }));
 
-vi.mock("./client", () => ({ getFirebase: () => ({ app: {}, auth: {}, emulators: false }) }));
+vi.mock("./client", () => ({ getFirebase: () => ({ app: {}, auth: fake.auth, emulators: false }) }));
 vi.mock("firebase/auth", () => ({
   onAuthStateChanged: (_auth: unknown, cb: (user: unknown) => void) => {
     fake.listener = cb;
     return () => {};
   },
   signInAnonymously: fake.signInAnonymously,
+  signOut: fake.signOut,
 }));
 
 import { AuthProvider, useAuth } from "./auth-provider";
@@ -38,6 +48,8 @@ const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{childr
 beforeEach(() => {
   fake.listener = null;
   fake.signInAnonymously.mockReset();
+  fake.signOut.mockReset();
+  fake.auth.currentUser = null;
 });
 
 afterEach(cleanup);
@@ -85,5 +97,121 @@ describe("AuthProvider getIdToken", () => {
     await waitFor(() => expect(result.current.uid).toBe("g3"));
     await expect(result.current.getIdToken()).resolves.toBe("token-g3");
     expect(fake.signInAnonymously).not.toHaveBeenCalled();
+  });
+});
+
+describe("AuthProvider account state", () => {
+  it("refresh updates isGuest after link", async () => {
+    const user: FakeUser = {
+      uid: "u1",
+      isAnonymous: true,
+      email: null,
+      providerData: [],
+      getIdToken: vi.fn(async () => "token-u1"),
+      reload: vi.fn(async () => {}),
+    };
+    fake.auth.currentUser = user;
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => fake.listener?.(user));
+    await waitFor(() => expect(result.current.uid).toBe("u1"));
+    expect(result.current).toMatchObject({ isGuest: true, providers: [], email: null });
+
+    // linkWithCredential mutates the same user object in place, so React sees no new user.
+    user.isAnonymous = false;
+    user.email = "a@contoh.id";
+    user.providerData = [{ providerId: "password" }, { providerId: "phone" }];
+    await act(() => result.current.refresh());
+
+    expect(user.getIdToken).toHaveBeenCalledWith(true);
+    expect(user.reload).toHaveBeenCalled();
+    expect(result.current).toMatchObject({
+      uid: "u1",
+      isGuest: false,
+      providers: ["password"],
+      email: "a@contoh.id",
+    });
+  });
+
+  it("reports google.com as a provider", async () => {
+    const user: FakeUser = {
+      uid: "u2",
+      isAnonymous: false,
+      email: "g@contoh.id",
+      providerData: [{ providerId: "google.com" }],
+      getIdToken: async () => "t",
+    };
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => fake.listener?.(user));
+    await waitFor(() => expect(result.current.providers).toEqual(["google.com"]));
+  });
+
+  it("signOutToGuest ends as a new anonymous user", async () => {
+    const member: FakeUser = {
+      uid: "member",
+      isAnonymous: false,
+      email: "m@contoh.id",
+      providerData: [{ providerId: "password" }],
+      getIdToken: async () => "token-member",
+    };
+    fake.auth.currentUser = member;
+    // The SDK reports the signed-out state to listeners before signOut() resolves.
+    fake.signOut.mockImplementation(async () => {
+      fake.auth.currentUser = null;
+      fake.listener?.(null);
+    });
+    const fresh = guest("g-new");
+    const pending = deferred<{ user: FakeUser }>();
+    fake.signInAnonymously.mockReturnValueOnce(pending.promise);
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => fake.listener?.(member));
+    await waitFor(() => expect(result.current.isGuest).toBe(false));
+
+    let done = false;
+    let signedOut!: Promise<void>;
+    act(() => {
+      signedOut = result.current.signOutToGuest().then(() => {
+        done = true;
+      });
+    });
+    await act(async () => {});
+    expect(done).toBe(false); // waits for the new guest
+
+    await act(async () => {
+      fake.auth.currentUser = fresh;
+      pending.resolve({ user: fresh });
+      fake.listener?.(fresh);
+      await signedOut;
+    });
+
+    expect(fake.signOut).toHaveBeenCalledTimes(1);
+    expect(fake.signInAnonymously).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ uid: "g-new", isGuest: true, providers: [], email: null });
+    await expect(result.current.getIdToken()).resolves.toBe("token-g-new");
+  });
+
+  it("signOutToGuest starts the guest sign-in itself when the signed-out event comes late", async () => {
+    const member: FakeUser = { uid: "m2", isAnonymous: false, providerData: [], getIdToken: async () => "t" };
+    fake.auth.currentUser = member;
+    fake.signOut.mockImplementation(async () => {
+      fake.auth.currentUser = null;
+    });
+    const fresh = guest("g-late");
+    fake.signInAnonymously.mockImplementationOnce(async () => {
+      fake.auth.currentUser = fresh;
+      return { user: fresh };
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => fake.listener?.(member));
+    await waitFor(() => expect(result.current.uid).toBe("m2"));
+
+    await act(() => result.current.signOutToGuest());
+    // The SDK's stale "signed out" event arrives after the new guest exists: no second sign-in.
+    act(() => fake.listener?.(null));
+    act(() => fake.listener?.(fresh));
+
+    expect(fake.signInAnonymously).toHaveBeenCalledTimes(1);
+    expect(result.current.uid).toBe("g-late");
   });
 });

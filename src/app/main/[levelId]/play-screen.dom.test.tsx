@@ -48,7 +48,18 @@ vi.mock("@/lib/api/client", () => ({ apiPost: fake.apiPost }));
 vi.mock("@/lib/firebase/auth-provider", () => ({ useAuth: () => fake.auth }));
 vi.mock("@/lib/firebase/use-player", () => ({
   usePlayer: () => ({
-    player: { completedIds: [], streak: EMPTY_STREAK, totalReadings: 0, isGuest: true } satisfies PlayerView,
+    player: {
+      completedIds: [],
+      streak: EMPTY_STREAK,
+      totalReadings: 0,
+      isGuest: true,
+      nickname: null,
+      avatar: null,
+      hideFromLeaderboard: false,
+      theme: "auto",
+      nicknameChangedAt: null,
+      avatarChangedAt: null,
+    } satisfies PlayerView,
     loading: false,
   }),
 }));
@@ -119,7 +130,16 @@ beforeEach(() => {
   fake.isModelCached.mockReset();
   fake.isModelCached.mockResolvedValue(true);
   fake.push.mockClear();
-  fake.auth = { uid: "guest-1", isGuest: true, ready: true, getIdToken: async () => "token-1" } satisfies AuthValue;
+  fake.auth = {
+    uid: "guest-1",
+    isGuest: true,
+    ready: true,
+    providers: [],
+    email: null,
+    getIdToken: async () => "token-1",
+    refresh: async () => {},
+    signOutToGuest: async () => {},
+  } satisfies AuthValue;
   routeApi({});
 });
 

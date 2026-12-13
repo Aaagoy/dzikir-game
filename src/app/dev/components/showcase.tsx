@@ -19,7 +19,7 @@ import { ProgressTrack } from "@/components/game/progress-track";
 import { SkyDecor } from "@/components/game/sky-decor";
 import { ThemePicker } from "@/components/game/theme-picker";
 import { TrialGate } from "@/components/game/trial-gate";
-import { EMPTY_STREAK } from "@/lib/game/streak";
+import { toPlayerView } from "@/lib/game/player";
 import type { MicState } from "@/lib/speech/engine-client";
 
 const MIC_STATES: MicState[] = ["idle", "downloading", "loading-model", "listening", "paused", "denied", "unsupported", "error", "mic-lost"];
@@ -163,11 +163,11 @@ export default function ComponentShowcase() {
       </Section>
 
       <Section title="LevelMap: tamu selesai Lv 1-2">
-        <LevelMap player={{ completedIds: [1, 2], streak: EMPTY_STREAK, totalReadings: 0, isGuest: true }} onOpenFunfact={() => {}} />
+        <LevelMap player={{ ...toPlayerView(undefined, true), completedIds: [1, 2] }} onOpenFunfact={() => {}} />
       </Section>
 
       <Section title="LevelMap: terdaftar selesai Lv 1-6">
-        <LevelMap player={{ completedIds: [1, 2, 3, 4, 5, 6], streak: EMPTY_STREAK, totalReadings: 0, isGuest: false }} onOpenFunfact={() => {}} />
+        <LevelMap player={{ ...toPlayerView(undefined, false), completedIds: [1, 2, 3, 4, 5, 6] }} onOpenFunfact={() => {}} />
       </Section>
     </main>
   );

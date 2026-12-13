@@ -3,9 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ThemeContext, type ThemeContextValue } from "@/lib/theme/theme-provider";
 import type { ThemePref } from "@/lib/theme/resolve";
+
+const accountTheme = vi.hoisted(() => ({ onChange: vi.fn() }));
+vi.mock("@/lib/theme/use-account-theme", () => ({ useAccountTheme: () => accountTheme }));
+
 import { ThemePicker } from "./theme-picker";
 
 function renderPicker(pref: ThemePref = "auto") {
+  accountTheme.onChange.mockReset();
   const setPref = vi.fn();
   const value: ThemeContextValue = { pref, resolved: { theme: "fajar", variant: "day" }, setPref };
   const view = render(
@@ -58,5 +63,17 @@ describe("ThemePicker", () => {
     await user.keyboard("{ArrowLeft}");
     expect(setPref).toHaveBeenLastCalledWith("arcade"); // wraps around
     expect(document.activeElement).toBe(screen.getByRole("radio", { name: /Arcade Pixel/ }));
+  });
+
+  it("after setPref, hands the choice to the account theme (saved to the account for registered players)", async () => {
+    const user = userEvent.setup();
+    const { setPref } = renderPicker("auto");
+    await user.click(screen.getByRole("radio", { name: /Malam Berbintang/ }));
+    expect(accountTheme.onChange).toHaveBeenCalledWith("malam");
+    expect(setPref.mock.invocationCallOrder[0]).toBeLessThan(accountTheme.onChange.mock.invocationCallOrder[0]);
+
+    screen.getByRole("radio", { name: /Otomatis/ }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(accountTheme.onChange).toHaveBeenLastCalledWith("fajar");
   });
 });
