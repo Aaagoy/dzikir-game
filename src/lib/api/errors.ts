@@ -5,6 +5,13 @@ export type ApiErrorCode =
   | "LEVEL_LOCKED"
   | "RUN_NOT_FOUND"
   | "TOO_FAST"
+  | "COOLDOWN"
+  | "NICKNAME_TAKEN"
+  | "NICKNAME_INVALID"
+  | "AVATAR_INVALID"
+  | "MERGE_TICKET_INVALID"
+  | "REAUTH_REQUIRED"
+  | "NOT_REGISTERED"
   | "INTERNAL";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -14,6 +21,13 @@ const STATUS: Record<ApiErrorCode, number> = {
   LEVEL_LOCKED: 403,
   RUN_NOT_FOUND: 404,
   TOO_FAST: 422,
+  COOLDOWN: 429,
+  NICKNAME_TAKEN: 409,
+  NICKNAME_INVALID: 400,
+  AVATAR_INVALID: 400,
+  MERGE_TICKET_INVALID: 400,
+  REAUTH_REQUIRED: 401,
+  NOT_REGISTERED: 403,
   INTERNAL: 500,
 };
 
@@ -30,3 +44,9 @@ export function logRouteError(route: string, err: unknown): void {
   const what = err instanceof Error ? `${err.name}: ${err.message}` : `NonError: ${typeof err}`;
   console.error(`[${route}] ${what}`);
 }
+
+/** `NICKNAME_INVALID` message for each `validateNickname` failure reason. */
+export const NICKNAME_INVALID_MESSAGE = {
+  FORMAT: "Nickname 3–20 karakter: huruf, angka, spasi, atau _.",
+  BLOCKED: "Nickname ini tidak bisa dipakai.",
+} as const;

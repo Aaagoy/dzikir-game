@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getLevel, levelTotalReadings } from "@/content/levels";
 import { verifyRequest } from "@/lib/api/auth";
 import { apiError, logRouteError } from "@/lib/api/errors";
+import { leaderboardDocFor } from "@/lib/api/leaderboard-doc";
 import { completedLevelIds, type CompleteResponse, type LevelProgress, type UserDoc } from "@/lib/api/user-doc";
 import { getAdmin } from "@/lib/firebase/admin";
 import { validateRunDuration } from "@/lib/game/run-validation";
@@ -73,17 +74,8 @@ export async function completeRun(req: Request, runId: string, now: Date): Promi
         updatedAt: ts,
       });
 
-      if (!user.isGuest && !doc.isAnonymous && doc.nickname && !doc.hideFromLeaderboard) {
-        tx.set(boardRef, {
-          nickname: doc.nickname,
-          currentStreak: streak.current,
-          bestStreak: streak.best,
-          totalReadings,
-          lastActiveDate: streak.lastActiveDate,
-          streakSince: streak.since,
-          updatedAt: ts,
-        });
-      }
+      const board = user.isGuest ? null : leaderboardDocFor({ ...doc, totalReadings, streak }, now);
+      if (board) tx.set(boardRef, board);
 
       return { kind: "ok", body };
     });

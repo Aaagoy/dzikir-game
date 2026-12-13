@@ -80,6 +80,25 @@ describe("firestore rules", () => {
     await assertFails(getDoc(doc(db, "mergeTickets/t1")));
   });
 
+  it("nicknames and mergeTickets are unreadable and unwritable even for their owner or a guest", async () => {
+    // alice owns nicknames/alice and is the guest of mergeTickets/t1.
+    const owner = env.authenticatedContext("alice").firestore();
+    await assertFails(setDoc(doc(owner, "nicknames/alice"), { uid: "alice" }));
+    await assertFails(deleteDoc(doc(owner, "nicknames/alice")));
+    await assertFails(setDoc(doc(owner, "nicknames/zahra"), { uid: "alice" }));
+    await assertFails(updateDoc(doc(owner, "mergeTickets/t1"), { used: true }));
+    await assertFails(setDoc(doc(owner, "mergeTickets/t2"), { guestUid: "alice", used: false }));
+
+    const guest = env.authenticatedContext("guest1", { firebase: { sign_in_provider: "anonymous" } }).firestore();
+    await assertFails(getDoc(doc(guest, "nicknames/alice")));
+    await assertFails(getDoc(doc(guest, "mergeTickets/t1")));
+    await assertFails(setDoc(doc(guest, "mergeTickets/t3"), { guestUid: "guest1", used: false }));
+
+    const anon = env.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(anon, "nicknames/alice")));
+    await assertFails(getDoc(doc(anon, "mergeTickets/t1")));
+  });
+
   it("unauthenticated cannot read users", async () => {
     const db = env.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(db, "users/alice")));

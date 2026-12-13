@@ -19,11 +19,19 @@ describe("verifyRequest", () => {
     expect(fake.verifyIdToken).not.toHaveBeenCalled();
   });
 
-  it("returns uid and isGuest for a valid token", async () => {
-    fake.verifyIdToken.mockResolvedValue({ uid: "u1", firebase: { sign_in_provider: "anonymous" } });
-    expect(await verifyRequest(withToken("t"))).toEqual({ uid: "u1", isGuest: true });
-    fake.verifyIdToken.mockResolvedValue({ uid: "u2", firebase: { sign_in_provider: "password" } });
-    expect(await verifyRequest(withToken("t"))).toEqual({ uid: "u2", isGuest: false });
+  it("returns uid, isGuest and authTime for a valid token", async () => {
+    fake.verifyIdToken.mockResolvedValue({ uid: "u1", auth_time: 1_765_000_000, firebase: { sign_in_provider: "anonymous" } });
+    expect(await verifyRequest(withToken("t"))).toEqual({
+      uid: "u1",
+      isGuest: true,
+      authTime: new Date(1_765_000_000_000),
+    });
+    fake.verifyIdToken.mockResolvedValue({ uid: "u2", auth_time: 1_765_000_123, firebase: { sign_in_provider: "password" } });
+    expect(await verifyRequest(withToken("t"))).toEqual({
+      uid: "u2",
+      isGuest: false,
+      authTime: new Date(1_765_000_123_000),
+    });
   });
 
   it("returns null for an auth/* error (bad, expired or revoked token)", async () => {
@@ -31,10 +39,15 @@ describe("verifyRequest", () => {
     expect(await verifyRequest(withToken("t"))).toBeNull();
   });
 
+  it("returns null when Google's key server is unreachable (firebase-admin reports auth/argument-error)", async () => {
+    fake.verifyIdToken.mockRejectedValue(Object.assign(new Error("Error fetching public keys"), { code: "auth/argument-error" }));
+    expect(await verifyRequest(withToken("t"))).toBeNull();
+  });
+
   it("rethrows any other error, so the route answers INTERNAL instead of UNAUTHENTICATED", async () => {
-    const outage = Object.assign(new Error("fetch failed"), { code: "app/network-error" });
-    fake.verifyIdToken.mockRejectedValue(outage);
-    await expect(verifyRequest(withToken("t"))).rejects.toBe(outage);
+    const credential = Object.assign(new Error("invalid credential"), { code: "app/invalid-credential" });
+    fake.verifyIdToken.mockRejectedValue(credential);
+    await expect(verifyRequest(withToken("t"))).rejects.toBe(credential);
     const plain = new Error("boom");
     fake.verifyIdToken.mockRejectedValue(plain);
     await expect(verifyRequest(withToken("t"))).rejects.toBe(plain);

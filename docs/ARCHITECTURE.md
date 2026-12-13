@@ -76,6 +76,7 @@ src/
       account/register/route.ts             POST  set nickname setelah link akun
       account/merge-ticket/route.ts         POST  (token tamu) buat tiket merge
       account/merge/route.ts                POST  (token akun lama) gabungkan progres tamu
+      account/delete/route.ts               POST  hapus akun (masuk ≤ 5 menit lalu)
       nicknames/check/route.ts              GET   cek ketersediaan (tidak mengikat)
       profile/nickname/route.ts             POST
       profile/avatar/route.ts               POST
@@ -91,7 +92,9 @@ src/
     firebase/auth-provider.tsx      Login anonim otomatis, useAuth(); getIdToken() mencoba login tamu sekali lagi
     firebase/auth-errors.ts         SignInError: login tamu gagal lagi (layar main minta muat ulang)
     firebase/use-player.ts          usePlayer(): onSnapshot users/{uid} (hanya baca), status loading/error
-    api/auth.ts                     verifyRequest(): ambil & verifikasi ID token
+    api/auth.ts                     verifyRequest(): ambil & verifikasi ID token -> { uid, isGuest, authTime }
+    api/leaderboard-doc.ts          leaderboardDocFor(): isi leaderboard/{uid} atau null (dipakai semua penulis)
+    api/merge-ticket.ts             Tipe MergeTicket dan masa berlaku 10 menit
     api/client.ts                   apiPost(): POST ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
     api/errors.ts                   Bentuk error API seragam
     game/streak.ts                  Fungsi murni: hitung streak
@@ -239,17 +242,25 @@ Semua endpoint:
   Tamu dikenali dari `decoded.firebase.sign_in_provider === "anonymous"`.
 - Mengembalikan error seragam: `{ "error": { "code": "...", "message": "...", "availableAt"?: "ISO" } }`.
   Kode: `UNAUTHENTICATED`, `INVALID_REQUEST`, `TRIAL_LIMIT`, `LEVEL_LOCKED`, `RUN_NOT_FOUND`, `TOO_FAST`, `COOLDOWN`,
-  `NICKNAME_TAKEN`, `NICKNAME_INVALID`, `AVATAR_INVALID`, `MERGE_TICKET_INVALID`, `INTERNAL`.
+  `NICKNAME_TAKEN`, `NICKNAME_INVALID`, `AVATAR_INVALID`, `MERGE_TICKET_INVALID`, `REAUTH_REQUIRED`, `NOT_REGISTERED`,
+  `INTERNAL`.
   Pembentuknya `apiError(code, message, extra?)` di `src/lib/api/errors.ts`; pesan dalam bahasa Indonesia.
 
   | Kode | Status | Kapan |
   |---|---|---|
-  | `UNAUTHENTICATED` | 401 | header `Authorization` tidak ada, atau ID token tidak valid (galat `auth/*` dari `verifyIdToken`; galat lain, misalnya server kunci Google tidak terjangkau, menjadi `INTERNAL`) |
+  | `UNAUTHENTICATED` | 401 | header `Authorization` tidak ada, atau ID token tidak valid: semua galat `auth/*` dari `verifyIdToken`, termasuk saat server kunci publik Google tidak terjangkau (firebase-admin melaporkannya sebagai `auth/argument-error`). Galat selain `auth/*` menjadi `INTERNAL`; dalam praktik itu galat inisialisasi atau kredensial firebase-admin, atau penjaga yang menolak host emulator di produksi |
   | `INVALID_REQUEST` | 400 | input gagal validasi `zod` (misalnya `levelId` bukan bilangan bulat 1–20, `runId` bukan UUID) |
   | `TRIAL_LIMIT` | 403 | tamu meminta level di atas 3 |
   | `LEVEL_LOCKED` | 403 | level sebelumnya belum selesai |
   | `RUN_NOT_FOUND` | 404 | `runId` bukan `activeRun` saat ini, atau run sudah kedaluwarsa |
   | `TOO_FAST` | 422 | durasi run di bawah batas wajar |
+  | `COOLDOWN` | 429 | nickname atau foto diganti sebelum 7 × 24 jam; `availableAt` (ISO) diisi, pesan "Bisa diganti lagi pada {tanggal}." dengan `formatWibLongDate` |
+  | `NICKNAME_TAKEN` | 409 | nickname (tanpa beda huruf besar/kecil) sudah dipakai pemain lain |
+  | `NICKNAME_INVALID` | 400 | `validateNickname` gagal: format ("Nickname 3–20 karakter: huruf, angka, spasi, atau _.") atau kata kasar ("Nickname ini tidak bisa dipakai.") |
+  | `AVATAR_INVALID` | 400 | foto bukan data URL WebP atau lebih dari 80 KB |
+  | `MERGE_TICKET_INVALID` | 400 | tiket merge tidak ada, sudah dipakai, kedaluwarsa, milik pemanggil sendiri, atau tamunya sudah bukan anonim |
+  | `REAUTH_REQUIRED` | 401 | hapus akun dengan token yang masuknya (`auth_time`) lebih dari 5 menit lalu |
+  | `NOT_REGISTERED` | 403 | token tamu memanggil endpoint khusus pemain terdaftar |
   | `INTERNAL` | 500 | galat tak terduga; detailnya tidak dikirim ke klien |
 
   Galat tak terduga dicatat di log server dengan `logRouteError(route, err)` (`src/lib/api/errors.ts`): hanya rute, `name`,
@@ -319,7 +330,9 @@ Bentuk request dan respons (kode: `src/app/api/runs/route.ts` dan `src/app/api/r
 2. Klien menautkan akun tamu: `linkWithCredential(user, EmailAuthProvider.credential(email, pw))` atau
    `linkWithPopup(user, new GoogleAuthProvider())`. Uid tetap sama, jadi semua data ikut.
 3. Klien memanggil `POST /api/account/register {nickname}` dengan token baru. Server dalam satu transaksi:
-   membuat `nicknames/{lower}` (gagal → `NICKNAME_TAKEN`), mengisi `nickname`, `isAnonymous=false`, lalu membuat `leaderboard/{uid}`.
+   membuat `nicknames/{lower}` (gagal → `NICKNAME_TAKEN`), mengisi `nickname`, `nicknameLower`, `isAnonymous=false`,
+   `nicknameChangedAt=null` (dokumen user dibuat kalau belum ada), lalu menulis `leaderboard/{uid}` lewat
+   `leaderboardDocFor` (tidak ditulis kalau pemain bersembunyi).
 4. Kalau langkah 3 gagal karena nickname sudah dipakai, akun tetap terdaftar tanpa nickname. Aplikasi menampilkan
    layar "Lengkapi profil" sampai nickname berhasil diset. Pemain terdaftar tanpa nickname tidak tampil di leaderboard.
 
@@ -339,6 +352,32 @@ Masuk biasa. Tamu tanpa progres langsung masuk tanpa merge. Setelah merge, tampi
    - User Auth tamu dihapus lewat `admin.auth().deleteUser(guestUid)` (di luar transaksi; kalau gagal cukup dicatat).
 5. Logika penggabungan ditulis sebagai fungsi murni `mergeProgress(target, guest)` dan dites.
 
+Rincian server:
+- Tiket valid kalau ada, belum dipakai, `expiresAt > now`, `guestUid` bukan pemanggil, dan user Auth tamu masih ada
+  serta masih anonim (`getUser(guestUid).providerData` kosong). Pemeriksaan Auth berjalan sebelum transaksi (Auth tidak
+  bisa dibaca di dalam transaksi); syarat lain diperiksa ulang di dalam transaksi, sehingga tiket yang sama hanya bisa
+  dipakai sekali. Tiket tidak valid → `MERGE_TICKET_INVALID` tanpa perubahan apa pun.
+- Akun tujuan mempertahankan profil, tema, `hideFromLeaderboard`, dan `activeRun`/`lastCompletedRun`-nya sendiri.
+  `activeRun` dan `lastCompletedRun` tamu dibuang. Dokumen akun dibuat kalau belum ada.
+- Tamu tanpa dokumen `users`: tiket hanya ditandai `used`, data akun tidak berubah, dan user Auth tamu tetap dihapus.
+- Leaderboard ditulis lewat `leaderboardDocFor` (hanya kalau akun punya nickname dan tidak bersembunyi).
+- Semua penulis `leaderboard/{uid}` (complete, register, merge, ganti nickname, pengaturan, cron) memakai
+  `leaderboardDocFor(user, now)` di `src/lib/api/leaderboard-doc.ts`. Fungsi ini mengembalikan null untuk tamu, pemain
+  tanpa nickname, dan pemain yang bersembunyi.
+
+Bentuk request dan respons (kode: `src/app/api/nicknames/check/route.ts`, `src/app/api/account/*/route.ts`):
+
+| Endpoint | Token | Body | Respons 200 | Error |
+|---|---|---|---|---|
+| `GET /api/nicknames/check?n=` | apa pun | tidak ada | `{ "available": boolean, "reason"?: "FORMAT" \| "BLOCKED" \| "TAKEN" }` (nickname milik pemanggil sendiri dianggap tersedia) | `UNAUTHENTICATED`, `INVALID_REQUEST` (`n` tidak ada), `INTERNAL` |
+| `POST /api/account/register` | terdaftar | `{ "nickname": string }` | `{ "nickname": "<hasil normalisasi>" }`. Nickname yang sama dikirim ulang: 200 tanpa perubahan | `UNAUTHENTICATED`, `NOT_REGISTERED`, `INVALID_REQUEST` (juga "Ganti nickname lewat halaman Profil." kalau sudah punya nickname lain), `NICKNAME_INVALID`, `NICKNAME_TAKEN`, `INTERNAL` |
+| `POST /api/account/merge-ticket` | tamu | tidak ada | `{ "ticketId": "<uuid>" }`; tiket berlaku 10 menit | `UNAUTHENTICATED`, `INVALID_REQUEST` (token terdaftar), `INTERNAL` |
+| `POST /api/account/merge` | terdaftar | `{ "ticketId": "<uuid>" }` | `{ "merged": true, "streak": { current, best, lastActiveDate, since }, "totalReadings": number }` | `UNAUTHENTICATED`, `NOT_REGISTERED`, `INVALID_REQUEST`, `MERGE_TICKET_INVALID`, `INTERNAL` |
+| `POST /api/account/delete` | terdaftar | `{ "confirm": "HAPUS" }` | `{ "deleted": true }` | `UNAUTHENTICATED`, `NOT_REGISTERED`, `INVALID_REQUEST`, `REAUTH_REQUIRED`, `INTERNAL` |
+
+Setiap handler mengekspor fungsi inti (`checkNickname`, `registerAccount`, `createMergeTicket`, `mergeAccount`,
+`deleteAccount`) yang menerima `(req, now)`; `GET`/`POST` memanggilnya dengan `new Date()`.
+
 **Aturan `mergeStreak(a, b)`.** Setiap streak adalah rentang hari berturut-turut `[since, lastActiveDate]`.
 - Kalau salah satu kosong, pakai yang lain.
 - Urutkan supaya `B` adalah yang `lastActiveDate`-nya lebih baru (atau sama).
@@ -357,7 +396,7 @@ Contoh lain: akun lama terakhir aktif 3 hari lalu + tamu hari ini → streak 1, 
 | `POST /api/profile/nickname {nickname}` | terdaftar; `validateNickname` (3–20, `[A-Za-z0-9 _]`, trim, spasi ganda dirapikan, filter kata kasar); cooldown 7 hari dari `nicknameChangedAt` | Transaksi: hapus `nicknames/{lama}`, buat `nicknames/{baru}`, perbarui user + leaderboard, `nicknameChangedAt = now` |
 | `POST /api/profile/avatar {avatar \| null}` | terdaftar; data URL `image/webp`, maks 80 KB; cooldown 7 hari dari `avatarChangedAt` | Perbarui `avatar`, `avatarChangedAt = now`. Foto **tidak** disalin ke leaderboard. |
 | `POST /api/profile/settings {theme?, hideFromLeaderboard?}` | nilai valid; tema boleh untuk tamu | Sembunyi = hapus `leaderboard/{uid}`; tidak sembunyi = buat lagi dari data user |
-| `POST /api/account/delete {confirm: "HAPUS"}` | terdaftar; token baru (login ≤ 5 menit lalu, cek `auth_time`) | Hapus `users/{uid}`, `nicknames/{lower}`, `leaderboard/{uid}`, lalu `admin.auth().deleteUser(uid)`. Klien kembali menjadi tamu baru. |
+| `POST /api/account/delete {confirm: "HAPUS"}` | terdaftar (tamu → `NOT_REGISTERED`); `confirm` harus persis `"HAPUS"` (selain itu `INVALID_REQUEST`); token baru: `now − auth_time ≤ 5 menit`, selain itu `REAUTH_REQUIRED` tanpa menghapus apa pun | Satu transaksi: hapus `users/{uid}`, `nicknames/{lower}` (hanya kalau masih milik pemain ini), dan `leaderboard/{uid}`. Setelah itu `admin.auth().deleteUser(uid)`; user yang sudah tidak ada dianggap berhasil, galat lain → `INTERNAL` dan klien boleh mengulang. Respons `{ "deleted": true }`. Klien kembali menjadi tamu baru. |
 
 Ganti password tidak lewat API: klien memanggil `reauthenticateWithCredential` lalu `updatePassword`. Hanya tampil
 kalau akun punya provider `password`.
