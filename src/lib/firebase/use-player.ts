@@ -23,6 +23,9 @@ export function usePlayer(): PlayerState {
     if (!uid) return;
     return onSnapshot(
       doc(getDb(), "users", uid),
+      // Metadata changes too: when the cache already knows the doc is missing (another listener saw it), the server's
+      // confirmation changes only `fromCache`, and without this it would never arrive.
+      { includeMetadataChanges: true },
       (snap) => {
         if (!snap.exists() && snap.metadata.fromCache) return; // not known yet: wait for the server
         setSnapshot({ uid, player: toPlayerView(snap.data(), isGuest), error: false });

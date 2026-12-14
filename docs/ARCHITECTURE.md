@@ -67,7 +67,10 @@ src/
     leaderboard/page.tsx
     profil/page.tsx
     masuk/page.tsx                  Masuk (juga dipakai untuk merge)
-    daftar/page.tsx                 Daftar (upgrade tamu; sementara halaman "segera hadir" sampai Rencana 3)
+    daftar/page.tsx                 Daftar (upgrade tamu: nickname + email/password atau Google)
+    masuk/page.tsx                  Masuk (email/password atau Google; progres tamu digabung)
+    lupa-password/page.tsx          Kirim email reset password (pesan netral)
+    lengkapi-profil/page.tsx        Pemain terdaftar tanpa nickname memilih nickname
     tentang/page.tsx                Tentang & sumber dalil
     privasi/page.tsx
     api/
@@ -93,7 +96,11 @@ src/
                                     providers, email, refresh() setelah link, signOutToGuest()
     firebase/auth-errors.ts         SignInError: login tamu gagal lagi; authErrorMessage(): kode auth/* -> pesan Indonesia
     firebase/account.ts             Alur akun klien (daftar, masuk + gabung, reset, ganti password, hapus), useAccountDeps()
-    firebase/use-player.ts          usePlayer(): onSnapshot users/{uid} (hanya baca), status loading/error
+    firebase/use-player.ts          usePlayer(): onSnapshot users/{uid} (hanya baca, includeMetadataChanges supaya
+                                    konfirmasi server atas dokumen kosong yang sudah ada di cache tetap sampai),
+                                    status loading/error
+    firebase/account-flash.ts       stepAfterAccount(): hasil alur akun -> langkah berikutnya; pesan sekali tampil
+                                    untuk peta (sessionStorage)
     api/auth.ts                     verifyRequest(): ambil & verifikasi ID token -> { uid, isGuest, authTime }
     api/leaderboard-doc.ts          leaderboardDocFor(): isi leaderboard/{uid} atau null (dipakai semua penulis)
     api/merge-ticket.ts             Tipe MergeTicket dan masa berlaku 10 menit
@@ -377,6 +384,23 @@ Sisi klien (`src/lib/firebase/account.ts`). Setiap fungsi menerima `deps` (fungs
 - Lupa password: pesannya selalu "Kalau email itu terdaftar, tautan reset sudah dikirim." Hanya galat yang tidak
   membocorkan apa pun (format email, koneksi, terlalu banyak percobaan) yang ditampilkan.
 - Keluar = `signOutToGuest()`: `signOut`, lalu tepat satu tamu anonim baru (berbagi login tamu yang sedang berjalan).
+
+Halaman (`/daftar`, `/masuk`, `/lupa-password`, `/lengkapi-profil`):
+- Hasil alur dipetakan oleh `stepAfterAccount` (`src/lib/firebase/account-flash.ts`): `ok` → `/main`; `merged` →
+  `/main` dengan toast "Progres tamu digabung ke akunmu"; `needs-nickname` tanpa pesan → `/lengkapi-profil`;
+  `needs-nickname` dengan pesan (nickname ditolak setelah akun tertaut) → `/daftar` tetap terbuka dengan form nickname
+  saja dan pesannya di bawah field; `error` saat akun terdaftar sudah masuk (merge gagal) → `/main` dengan toast galat;
+  `error` lain → pesan di bawah field yang bersangkutan (email/password) atau di bawah tombolnya.
+- Pesan sekali tampil untuk peta disimpan di `sessionStorage` (`jariyah:account-flash`), bukan di query URL: tautan
+  yang dibagikan atau di-bookmark tidak bisa memunculkannya, dan muat ulang setelah tampil tidak mengulanginya. Peta
+  mengambil (lalu menghapus) pesan itu setiap kali halamannya tampil.
+- Cek nickname (`GET /api/nicknames/check`) jalan 400 ms setelah ketikan terakhir, hanya sebagai informasi: jawaban
+  lama diabaikan dan submit tidak pernah ditahan olehnya.
+- Pemain terdaftar yang membuka `/daftar` atau `/masuk` diarahkan ke `/profil` (atau `/lengkapi-profil` kalau belum
+  punya nickname). `/lengkapi-profil` mengarahkan tamu ke `/daftar` dan pemain yang sudah punya nickname ke `/main`.
+- Peta menampilkan kartu "Lengkapi profil" untuk pemain terdaftar tanpa nickname.
+- Tombol yang sedang memuat memakai `aria-disabled` (bukan `disabled`), jadi fokus tidak hilang, dan klik maupun Enter
+  tidak mengirim ulang.
 
 Rincian server:
 - Tiket valid kalau ada, belum dipakai, `expiresAt > now`, `guestUid` bukan pemanggil, dan user Auth tamu masih ada

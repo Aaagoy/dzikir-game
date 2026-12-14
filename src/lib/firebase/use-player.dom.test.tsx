@@ -8,6 +8,7 @@ const fake = vi.hoisted(() => ({
   onNext: null as ((snap: unknown) => void) | null,
   onError: null as ((err: unknown) => void) | null,
   unsubscribe: () => {},
+  options: undefined as unknown,
 }));
 
 vi.mock("./auth-provider", () => ({ useAuth: () => fake.auth }));
@@ -15,7 +16,13 @@ vi.mock("./client", () => ({ getFirebase: () => ({ app: {}, auth: {}, db: {}, em
 vi.mock("./firestore", () => ({ getDb: () => ({}) }));
 vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, ...path: string[]) => ({ path: path.join("/") }),
-  onSnapshot: (_ref: unknown, next: (snap: unknown) => void, error: (err: unknown) => void) => {
+  onSnapshot: (_ref: unknown, ...rest: unknown[]) => {
+    const [options, next, error] = (typeof rest[0] === "function" ? [undefined, ...rest] : rest) as [
+      unknown,
+      (snap: unknown) => void,
+      (err: unknown) => void,
+    ];
+    fake.options = options;
     fake.onNext = next;
     fake.onError = error;
     return fake.unsubscribe;
@@ -39,6 +46,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("usePlayer", () => {
+  it("listens to metadata changes, so a server confirmation of a missing doc already cached as missing arrives", () => {
+    // Without includeMetadataChanges, a second listener (another page) on a doc the cache already knows is missing gets
+    // only the cached snapshot: the server's confirmation changes metadata only, so the page would load forever.
+    renderHook(() => usePlayer());
+    expect(fake.options).toEqual({ includeMetadataChanges: true });
+  });
+
   it("stays loading on a cache-only 'no document' snapshot, then shows a new player once the server says so", () => {
     const { result } = renderHook(() => usePlayer());
     expect(result.current).toMatchObject({ player: null, loading: true, error: false });

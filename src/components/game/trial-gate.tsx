@@ -10,7 +10,10 @@ const HEADINGS: Record<TrialGateProps["variant"], string> = {
   locked: "Level ini untuk pemain terdaftar",
 };
 
-/** Invitation to register: after the last trial level, or when a guest opens a level past the trial. */
+/**
+ * Invitation to register (always /daftar): after the last trial level, or when a guest opens a level past the trial.
+ * A player who already has an account can sign in instead, which merges this device's guest progress.
+ */
 export function TrialGate({ variant }: TrialGateProps) {
   return (
     <Card className="flex flex-col gap-4">
@@ -29,6 +32,12 @@ export function TrialGate({ variant }: TrialGateProps) {
           </Link>
         )}
       </div>
+      <Link
+        href="/masuk"
+        className="inline-flex min-h-11 items-center self-start rounded-control text-sm font-semibold text-ink underline decoration-1 underline-offset-4 hover:decoration-2"
+      >
+        Sudah punya akun? Masuk
+      </Link>
     </Card>
   );
 }

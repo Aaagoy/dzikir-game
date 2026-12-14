@@ -70,6 +70,28 @@ describe("MapScreen", () => {
     expect(fake.setPref).toHaveBeenCalledTimes(1);
   });
 
+  it("asks a registered player without a nickname to complete the profile", () => {
+    fake.auth = { uid: "member-no-name", isGuest: false, ready: true, getIdToken: async () => "t" };
+    fake.player = { player: toPlayerView({}, false), loading: false, error: false };
+    const view = render(<MapScreen />);
+    expect(screen.getByRole("heading", { name: "Lengkapi profil" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Pilih nickname" }).getAttribute("href")).toBe("/lengkapi-profil");
+    view.unmount();
+
+    // Not for a player with a nickname, a guest, or a snapshot still read as the guest from before linking.
+    for (const [isGuest, player] of [
+      [false, toPlayerView({ nickname: "Hamba" }, false)],
+      [true, guest({})],
+      [false, guest({})],
+    ] as const) {
+      fake.auth = { uid: "member-no-name", isGuest, ready: true, getIdToken: async () => "t" };
+      fake.player = { player, loading: false, error: false };
+      const next = render(<MapScreen />);
+      expect(screen.queryByRole("heading", { name: "Lengkapi profil" })).toBeNull();
+      next.unmount();
+    }
+  });
+
   it("leaves a guest's theme alone", () => {
     fake.player = { player: guest({ theme: "arcade" }), loading: false, error: false };
     render(<MapScreen />);

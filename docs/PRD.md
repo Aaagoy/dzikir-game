@@ -74,8 +74,15 @@ dalam huruf latin beserta artinya.
 
 ### 4.4 Akun
 
-- Daftar: email + password (minimal 8 karakter), atau Google. Saat daftar, pemain wajib mengisi nickname.
-- Masuk, keluar, dan lupa password (email reset dari Firebase).
+- Daftar: email + password (minimal 8 karakter), atau Google. Saat daftar, pemain wajib mengisi nickname (juga untuk
+  Google). Ketersediaan nickname dicek sambil mengetik, hanya sebagai informasi; server yang memutuskan.
+- Kalau nickname ternyata ditolak setelah akun dibuat, akun tetap terdaftar dan progres tetap ikut. Pemain diminta
+  memilih nickname lain di tempat, atau nanti lewat kartu "Lengkapi profil" di peta level.
+- Masuk, keluar, dan lupa password (email reset dari Firebase). Setelah masuk, pemain kembali ke peta level. Kalau
+  progres tamu digabung, peta menampilkan "Progres tamu digabung ke akunmu" sekali.
+- Halaman lupa password selalu menjawab dengan pesan yang sama, terdaftar atau tidak, supaya tidak membocorkan email
+  mana yang punya akun.
+- Ajakan daftar di level terkunci juga punya tautan "Sudah punya akun? Masuk".
 - Saat keluar, pemain kembali menjadi tamu baru yang bersih.
 
 ### 4.5 Streak harian

@@ -1,5 +1,5 @@
 import { LoaderCircle } from "lucide-react";
-import type { ButtonHTMLAttributes, Ref } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, Ref } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost";
 
@@ -12,10 +12,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost: "border-transparent bg-transparent text-ink hover:bg-surface/60",
 };
 
-// Arcade (DESIGN-SYSTEM §5, §7): a hard box shadow that the button "drops onto" while pressed.
-// Written out in full (not derived) so Tailwind's source scanner sees every class.
+// Arcade (DESIGN-SYSTEM §5, §7): a hard box shadow that the button "drops onto" while pressed. A loading button
+// (aria-disabled) does not press. Written out in full (not derived) so Tailwind's source scanner sees every class.
 const ARCADE_PRESS =
-  "theme-arcade:shadow-card theme-arcade:enabled:active:translate-x-1 theme-arcade:enabled:active:translate-y-1 theme-arcade:enabled:active:shadow-none";
+  "theme-arcade:shadow-card theme-arcade:enabled:not-aria-disabled:active:translate-x-1 theme-arcade:enabled:not-aria-disabled:active:translate-y-1 theme-arcade:enabled:not-aria-disabled:active:shadow-none";
 const ARCADE_PRESS_LINK =
   "theme-arcade:shadow-card theme-arcade:active:translate-x-1 theme-arcade:active:translate-y-1 theme-arcade:active:shadow-none";
 
@@ -27,14 +27,27 @@ export function buttonClasses(variant: ButtonVariant, extra = ""): string {
 
 type ButtonProps = { variant: ButtonVariant; loading?: boolean; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>;
 
-export function Button({ variant, loading = false, disabled, className = "", children, type = "button", ...rest }: ButtonProps) {
+/**
+ * While `loading` the button stays focusable (`aria-disabled`, not `disabled`), so keyboard and screen reader focus is
+ * not lost, but clicks do nothing: a submit button does not submit its form again (Enter in a field clicks it too).
+ */
+export function Button({ variant, loading = false, disabled, className = "", children, type = "button", onClick, ...rest }: ButtonProps) {
   const press = variant === "ghost" ? "" : ARCADE_PRESS;
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (loading) {
+      event.preventDefault();
+      return;
+    }
+    onClick?.(event);
+  };
   return (
     <button
       type={type}
-      disabled={disabled || loading}
+      disabled={disabled}
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
       className={`${BASE} ${VARIANTS[variant]} ${press} ${className}`.trim()}
+      onClick={handleClick}
       {...rest}
     >
       {loading && <LoaderCircle aria-hidden="true" className="size-5 shrink-0 motion-safe:animate-spin" />}

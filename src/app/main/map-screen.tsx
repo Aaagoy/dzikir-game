@@ -3,11 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getLevel } from "@/content/levels";
 import type { Level } from "@/content/types";
+import Link from "next/link";
 import { FunfactCard } from "@/components/game/funfact-card";
 import { HUD } from "@/components/game/hud";
 import { LevelMap } from "@/components/game/level-map";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
+import { takeAccountFlash, type AccountFlash } from "@/lib/firebase/account-flash";
 import { useAuth } from "@/lib/firebase/auth-provider";
 import { usePlayer } from "@/lib/firebase/use-player";
 import { displayStreak, streakAtRisk } from "@/lib/game/streak";
@@ -19,15 +22,26 @@ import { useWibToday } from "@/lib/time/use-wib-today";
  * 60 s, so it rolls over at 00.00 WIB); the server decides the streak itself.
  */
 export function MapScreen() {
-  const { uid, ready } = useAuth();
+  const { uid, ready, isGuest } = useAuth();
   const { player, loading, error } = usePlayer();
   useApplyAccountTheme(player); // a registered player's account theme wins once, right after signing in
   const today = useWibToday();
   const [funfactLevel, setFunfactLevel] = useState<Level | null>(null);
+  // A one-time message from an account page ("Progres tamu digabung ke akunmu"), read once per visit to the map.
+  const [flash, setFlash] = useState<AccountFlash | null>(null);
 
   // Next keeps a left page in <Activity mode="hidden">: forget the open funfact so it is closed on return.
   useLayoutEffect(() => {
     return () => setFunfactLevel(null);
+  }, []);
+
+  // Effects run again each time the page shows, so a message left by an account page is picked up then. Taking it
+  // empties the store, so the message is not cleared on hide: Strict Mode's extra cleanup and re-run would lose it.
+  // It stays until closed or replaced.
+  useEffect(() => {
+    const next = takeAccountFlash(); // sessionStorage exists only in the browser, so it is read after hydration
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- an external one-time value, read once on show
+    if (next) setFlash(next);
   }, []);
 
   const streak = player && today ? displayStreak(player.streak, today) : undefined;
@@ -37,6 +51,11 @@ export function MapScreen() {
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <HUD title="Peta level" backHref="/" streak={streak} />
       <div className="flex flex-1 flex-col gap-5 px-4 pt-2 pb-10">
+        {flash && (
+          <Toast kind={flash.kind} onClose={() => setFlash(null)}>
+            {flash.message}
+          </Toast>
+        )}
         {!ready || loading ? (
           <MapSkeleton />
         ) : uid && error ? (
@@ -45,6 +64,8 @@ export function MapScreen() {
           <Toast kind="error">Tidak bisa masuk sebagai tamu. Periksa koneksi internet, lalu muat ulang halaman.</Toast>
         ) : (
           <>
+            {/* Registered (the snapshot too, not one left from before linking) but no nickname yet. */}
+            {!isGuest && !player.isGuest && player.nickname === null && <CompleteProfileCard />}
             {atRisk && (
               <Toast kind="info">{`Main satu level hari ini supaya streak ${player.streak.current} hari kamu tidak putus.`}</Toast>
             )}
@@ -54,6 +75,18 @@ export function MapScreen() {
       </div>
       {funfactLevel && <FunfactDialog level={funfactLevel} onClose={() => setFunfactLevel(null)} />}
     </main>
+  );
+}
+
+function CompleteProfileCard() {
+  return (
+    <Card highlighted className="flex flex-col gap-3">
+      <h2 className="text-lg font-bold text-balance theme-arcade:font-pixel theme-arcade:text-base">Lengkapi profil</h2>
+      <p className="text-base">Pilih nickname supaya akunmu bisa tampil di leaderboard.</p>
+      <Link href="/lengkapi-profil" className={buttonClasses("primary", "self-start")}>
+        Pilih nickname
+      </Link>
+    </Card>
   );
 }
 
