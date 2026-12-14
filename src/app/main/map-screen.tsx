@@ -30,18 +30,29 @@ export function MapScreen() {
   // A one-time message from an account page ("Progres tamu digabung ke akunmu"), read once per visit to the map.
   const [flash, setFlash] = useState<AccountFlash | null>(null);
 
-  // Next keeps a left page in <Activity mode="hidden">: forget the open funfact so it is closed on return.
+  // The message just taken from the store, kept only until the current task ends: Strict Mode's extra cleanup and
+  // re-run happen synchronously in the same commit, so the re-run restores it from here; a later show (Activity) finds
+  // it gone, so the message appears once.
+  const justTaken = useRef<AccountFlash | null>(null);
+
+  // Next keeps a left page in <Activity mode="hidden">: forget the open funfact and the message so neither is shown
+  // again on return.
   useLayoutEffect(() => {
-    return () => setFunfactLevel(null);
+    return () => {
+      setFunfactLevel(null);
+      setFlash(null);
+    };
   }, []);
 
-  // Effects run again each time the page shows, so a message left by an account page is picked up then. Taking it
-  // empties the store, so the message is not cleared on hide: Strict Mode's extra cleanup and re-run would lose it.
-  // It stays until closed or replaced.
+  // Effects run again each time the page shows, so a message left by an account page is picked up then.
   useEffect(() => {
-    const next = takeAccountFlash(); // sessionStorage exists only in the browser, so it is read after hydration
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- an external one-time value, read once on show
-    if (next) setFlash(next);
+    const next = takeAccountFlash() ?? justTaken.current; // sessionStorage: browser only, so read after hydration
+    if (!next) return;
+    justTaken.current = next;
+    queueMicrotask(() => {
+      justTaken.current = null;
+    });
+    setFlash(next);
   }, []);
 
   const streak = player && today ? displayStreak(player.streak, today) : undefined;

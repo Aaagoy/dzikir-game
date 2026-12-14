@@ -86,7 +86,8 @@ export type AccountResult =
 
 export type SimpleResult = { kind: "ok" } | { kind: "error"; message: string };
 
-export type ResetResult = { kind: "ok"; message: string } | { kind: "error"; message: string };
+// The reset flow lives in ./password-reset (Auth only, no Firestore); re-exported here for the account API.
+export { sendReset, type ResetResult } from "./password-reset";
 
 export const MIN_PASSWORD_LENGTH = 8;
 
@@ -96,7 +97,6 @@ const MSG = {
   emailTaken: "Email ini sudah terdaftar. Masuk dengan password akun itu.",
   wrongOldPassword: "Password lama salah.",
   wrongPassword: "Password salah.",
-  resetSent: "Kalau email itu terdaftar, tautan reset sudah dikirim.",
   notConnected: "Belum tersambung. Muat ulang halaman lalu coba lagi.",
   notSignedIn: "Kamu belum masuk.",
   alreadyRegistered: "Akunmu sudah terdaftar.",
@@ -274,20 +274,6 @@ export function signInWithEmail(input: { email: string; password: string }, deps
  */
 export function signInWithGoogle(deps: AccountDeps): Promise<AccountResult> {
   return linkGoogle(null, deps);
-}
-
-/** Sends the password reset email. The answer never says whether the email has an account. */
-export async function sendReset(email: string, deps: Pick<AccountDeps, "auth" | "fns">): Promise<ResetResult> {
-  try {
-    await deps.fns.sendPasswordResetEmail(deps.auth, email.trim());
-  } catch (err) {
-    const code = authErrorCode(err);
-    // Only errors that say nothing about the account are shown; everything else looks like success.
-    if (code === "auth/invalid-email" || code === "auth/missing-email" || code === "auth/network-request-failed" || code === "auth/too-many-requests") {
-      return fail(authErrorMessage(code));
-    }
-  }
-  return { kind: "ok", message: MSG.resetSent };
 }
 
 /** Changes the password of an email account: reauthenticate with the old one, then `updatePassword` (§6.4). */

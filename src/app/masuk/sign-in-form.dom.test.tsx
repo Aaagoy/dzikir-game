@@ -157,5 +157,7 @@ describe("SignInForm", () => {
     becomeMember();
     render(<SignInForm />);
     expect(fake.replace).toHaveBeenCalledWith("/profil");
+    expect(screen.getByRole("status").textContent).toBe("Membuka akunmu…");
+    expect(screen.queryByRole("button", { name: "Masuk" })).toBeNull();
   });
 });

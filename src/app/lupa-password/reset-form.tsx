@@ -6,14 +6,14 @@ import { emailError, SkyLink } from "@/components/game/account-form-parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/text-field";
-import { sendReset, useAccountDeps } from "@/lib/firebase/account";
+import { sendReset, useResetDeps } from "@/lib/firebase/password-reset";
 
 /**
  * /lupa-password: sends Firebase's reset email. The answer is the same whether or not the email has an account
  * (`sendReset`), so the page never reveals who is registered.
  */
 export function ResetForm() {
-  const deps = useAccountDeps();
+  const deps = useResetDeps(); // Auth only: this page never loads Firestore
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);

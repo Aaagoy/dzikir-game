@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HUD } from "@/components/game/hud";
+import { Card } from "@/components/ui/card";
 import { authErrorMessage } from "@/lib/firebase/auth-errors";
 
 /** Field-level checks shared by the account forms, before anything is sent. */
@@ -61,5 +62,16 @@ export function AccountPageFrame({ title, children }: { title: string; children:
       <HUD title={title} backHref="/main" />
       <div className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-10">{children}</div>
     </main>
+  );
+}
+
+/** Shown on /daftar and /masuk to a registered player while the redirect to their profile happens. */
+export function AccountRedirecting() {
+  return (
+    <Card>
+      <p role="status" className="text-sm font-semibold text-ink-muted">
+        Membuka akunmu…
+      </p>
+    </Card>
   );
 }

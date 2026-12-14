@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleCheck, CircleAlert, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useState, type Ref } from "react";
 import { TextField } from "@/components/ui/text-field";
 import { apiGet } from "@/lib/api/client";
 import { NICKNAME_INVALID_MESSAGE } from "@/lib/api/errors";
@@ -24,14 +24,14 @@ type CheckResponse = { available: boolean; reason?: "FORMAT" | "BLOCKED" | "TAKE
 function useNicknameAvailability(raw: string): Availability {
   const { getIdToken } = useAuth();
   const [checked, setChecked] = useState<{ nickname: string; status: Availability } | null>(null);
-  const latest = useRef(0);
 
   const local = validateNickname(raw);
   const nickname = local.ok ? local.nickname : null;
 
   useEffect(() => {
-    const request = ++latest.current;
     if (nickname === null) return;
+    // False once this value is replaced, or the field unmounts or hides: its answer is then stale and dropped.
+    let active = true;
     const timer = setTimeout(() => {
       setChecked({ nickname, status: "checking" });
       void (async () => {
@@ -47,10 +47,13 @@ function useNicknameAvailability(raw: string): Availability {
         } catch {
           // No token yet: say nothing.
         }
-        if (request === latest.current) setChecked({ nickname, status });
+        if (active) setChecked({ nickname, status });
       })();
     }, NICKNAME_CHECK_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [nickname, getIdToken]);
 
   if (!local.ok) return local.reason === "BLOCKED" ? "blocked" : "idle";

@@ -31,6 +31,11 @@ vi.mock("firebase/firestore", () => ({
 
 import { usePlayer } from "./use-player";
 
+/** A snapshot that differs from the last one only in metadata: delivered only to listeners that asked for it. */
+function deliverMetadataOnly(next: Snap) {
+  if ((fake.options as { includeMetadataChanges?: boolean } | undefined)?.includeMetadataChanges) fake.onNext?.(next);
+}
+
 const snap = (data: Record<string, unknown> | undefined, fromCache: boolean): Snap => ({
   exists: () => data !== undefined,
   data: () => data,
@@ -46,11 +51,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("usePlayer", () => {
-  it("listens to metadata changes, so a server confirmation of a missing doc already cached as missing arrives", () => {
-    // Without includeMetadataChanges, a second listener (another page) on a doc the cache already knows is missing gets
-    // only the cached snapshot: the server's confirmation changes metadata only, so the page would load forever.
-    renderHook(() => usePlayer());
-    expect(fake.options).toEqual({ includeMetadataChanges: true });
+  it("resolves when the server confirms a doc the cache already knew was missing (a metadata-only change)", () => {
+    // Another listener (another page) already saw the doc missing, so the cache answers first with fromCache: true.
+    // The server's confirmation then changes metadata only, and Firestore delivers that only with
+    // includeMetadataChanges: the fake below drops it otherwise, as the SDK does.
+    const { result } = renderHook(() => usePlayer());
+    act(() => fake.onNext?.(snap(undefined, true)));
+    expect(result.current.loading).toBe(true);
+
+    act(() => deliverMetadataOnly(snap(undefined, false)));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.player).toMatchObject({ completedIds: [], totalReadings: 0 });
   });
 
   it("stays loading on a cache-only 'no document' snapshot, then shows a new player once the server says so", () => {

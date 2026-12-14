@@ -193,6 +193,9 @@ describe("RegisterForm", () => {
     fake.player = { player: { ...toPlayerView(undefined, false), nickname: "Hamba" }, loading: false, error: false };
     const view = render(<RegisterForm />);
     expect(fake.replace).toHaveBeenCalledWith("/profil");
+    // No form flashes before the redirect: a short loading state instead.
+    expect(screen.getByRole("status").textContent).toBe("Membuka akunmu…");
+    expect(screen.queryByRole("textbox")).toBeNull();
     view.unmount();
 
     fake.replace.mockReset();

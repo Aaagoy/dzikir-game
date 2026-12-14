@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity, StrictMode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { setAccountFlash } from "@/lib/firebase/account-flash";
 import { toPlayerView, type PlayerView } from "@/lib/game/player";
 import { EMPTY_STREAK } from "@/lib/game/streak";
 
@@ -90,6 +91,49 @@ describe("MapScreen", () => {
       expect(screen.queryByRole("heading", { name: "Lengkapi profil" })).toBeNull();
       next.unmount();
     }
+  });
+
+  it("shows the account message once: not again after the page is hidden and shown (Activity)", async () => {
+    setAccountFlash({ kind: "success", message: "Progres tamu digabung ke akunmu" });
+    const view = render(
+      <Activity mode="visible">
+        <MapScreen />
+      </Activity>,
+    );
+    expect(screen.getByText("Progres tamu digabung ke akunmu")).toBeTruthy();
+    await act(async () => {}); // the task that took the message ends
+
+    view.rerender(
+      <Activity mode="hidden">
+        <MapScreen />
+      </Activity>,
+    );
+    view.rerender(
+      <Activity mode="visible">
+        <MapScreen />
+      </Activity>,
+    );
+    await act(async () => {});
+    expect(screen.queryByText("Progres tamu digabung ke akunmu")).toBeNull();
+  });
+
+  it("keeps the account message under Strict Mode, then still drops it after a hide and show", async () => {
+    setAccountFlash({ kind: "error", message: "Kamu sudah masuk, tapi progres tamu belum berhasil digabung." });
+    const tree = (mode: "visible" | "hidden") => (
+      <StrictMode>
+        <Activity mode={mode}>
+          <MapScreen />
+        </Activity>
+      </StrictMode>
+    );
+    const view = render(tree("visible"));
+    await act(async () => {});
+    expect(screen.getByRole("alert").textContent).toContain("progres tamu belum berhasil digabung");
+
+    view.rerender(tree("hidden"));
+    view.rerender(tree("visible"));
+    await act(async () => {});
+    expect(screen.queryByText(/progres tamu belum berhasil digabung/)).toBeNull();
   });
 
   it("leaves a guest's theme alone", () => {

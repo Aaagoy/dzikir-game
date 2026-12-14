@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { emailError, fieldForMessage, FormError, OrDivider, SkyLink } from "@/components/game/account-form-parts";
+import { AccountRedirecting, emailError, fieldForMessage, FormError, OrDivider, SkyLink } from "@/components/game/account-form-parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/text-field";
@@ -30,7 +30,8 @@ export function SignInForm() {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState<"email" | "google" | null>(null);
-  const inFlow = useRef(false);
+  // From the first submit on, this page handles where to go; the "already registered" redirect stays out of it.
+  const [inFlow, setInFlow] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const focusField = (field: Field) => ({ email: emailRef, password: passwordRef })[field].current?.focus();
@@ -38,7 +39,7 @@ export function SignInForm() {
   // Next keeps a left page in <Activity mode="hidden">: coming back starts a fresh form (and forgets the password).
   useLayoutEffect(() => {
     return () => {
-      inFlow.current = false;
+      setInFlow(false);
       setPassword("");
       setErrors({});
       setBusy(null);
@@ -46,9 +47,9 @@ export function SignInForm() {
   }, []);
 
   useEffect(() => {
-    if (!ready || isGuest || inFlow.current || !player) return;
+    if (!ready || isGuest || inFlow || !player) return;
     router.replace(player.nickname ? "/profil" : "/lengkapi-profil");
-  }, [ready, isGuest, player, router]);
+  }, [ready, isGuest, inFlow, player, router]);
 
   function finish(result: AccountResult, source: "email" | "google") {
     const step = stepAfterAccount(result, isSignedInAccount(deps));
@@ -58,7 +59,7 @@ export function SignInForm() {
       return;
     }
     // "nickname" cannot come from signing in (no nickname is sent); handle it like any message that keeps the form.
-    inFlow.current = false;
+    setInFlow(false);
     setBusy(null);
     const field = source === "email" ? fieldForMessage(step.message) : null;
     if (field) {
@@ -82,7 +83,7 @@ export function SignInForm() {
       focusField(firstInvalid);
       return;
     }
-    inFlow.current = true;
+    setInFlow(true);
     setBusy("email");
     finish(await signInWithEmail({ email, password }, deps), "email");
   }
@@ -90,13 +91,16 @@ export function SignInForm() {
   function onGoogle() {
     if (busy) return;
     setErrors({});
-    inFlow.current = true;
+    setInFlow(true);
     setBusy("google");
     // Called straight from the tap, so the popup opens before any await and the browser does not block it.
     void signInWithGoogle(deps).then((result) => finish(result, "google"));
   }
 
   const clearError = (key: Field) => setErrors((current) => ({ ...current, [key]: null, form: null }));
+
+  // A registered visitor is about to be sent on: show that instead of a form they cannot use.
+  if (ready && !isGuest && !inFlow) return <AccountRedirecting />;
 
   return (
     <>

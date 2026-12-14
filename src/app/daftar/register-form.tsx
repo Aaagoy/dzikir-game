@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { CompleteProfileForm } from "@/app/lengkapi-profil/complete-profile-form";
-import { emailError, fieldForMessage, FormError, OrDivider, SkyLink } from "@/components/game/account-form-parts";
+import { AccountRedirecting, emailError, fieldForMessage, FormError, OrDivider, SkyLink } from "@/components/game/account-form-parts";
 import { NicknameField, nicknameFormatError } from "@/components/game/nickname-field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,7 +43,7 @@ export function RegisterForm() {
   /** Set when the account was created but the nickname was refused: the message to show under the field. */
   const [nicknameStep, setNicknameStep] = useState<string | null>(null);
   // From the first submit on, this page handles where to go; the "already registered" redirect stays out of it.
-  const inFlow = useRef(false);
+  const [inFlow, setInFlow] = useState(false);
   const nicknameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -52,7 +52,7 @@ export function RegisterForm() {
   // Next keeps a left page in <Activity mode="hidden">: coming back starts a fresh form (and forgets the password).
   useLayoutEffect(() => {
     return () => {
-      inFlow.current = false;
+      setInFlow(false);
       setPassword("");
       setErrors({});
       setBusy(null);
@@ -61,9 +61,9 @@ export function RegisterForm() {
   }, []);
 
   useEffect(() => {
-    if (!ready || isGuest || inFlow.current || !player) return;
+    if (!ready || isGuest || inFlow || !player) return;
     router.replace(player.nickname ? "/profil" : "/lengkapi-profil");
-  }, [ready, isGuest, player, router]);
+  }, [ready, isGuest, inFlow, player, router]);
 
   function finish(result: AccountResult, source: "email" | "google") {
     const step = stepAfterAccount(result, isSignedInAccount(deps));
@@ -77,7 +77,7 @@ export function RegisterForm() {
         setNicknameStep(step.message);
         return;
       case "stay": {
-        inFlow.current = false;
+        setInFlow(false);
         setBusy(null);
         const field = source === "email" ? fieldForMessage(step.message) : null;
         if (field) {
@@ -104,7 +104,7 @@ export function RegisterForm() {
       focusField(firstInvalid);
       return;
     }
-    inFlow.current = true;
+    setInFlow(true);
     setBusy("email");
     finish(await registerWithEmail({ nickname: normalizeNickname(nickname), email, password }, deps), "email");
   }
@@ -117,13 +117,16 @@ export function RegisterForm() {
       focusField("nickname");
       return;
     }
-    inFlow.current = true;
+    setInFlow(true);
     setBusy("google");
     // Called straight from the tap, so the popup opens before any await and the browser does not block it.
     void registerWithGoogle({ nickname: normalizeNickname(nickname) }, deps).then((result) => finish(result, "google"));
   }
 
   const clearError = (key: keyof Errors) => setErrors((current) => ({ ...current, [key]: null, form: null }));
+
+  // A registered visitor is about to be sent on: show that instead of a form they cannot use.
+  if (ready && !isGuest && !inFlow) return <AccountRedirecting />;
 
   if (nicknameStep !== null) {
     return (

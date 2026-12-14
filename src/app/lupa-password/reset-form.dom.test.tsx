@@ -1,11 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ResetResult } from "@/lib/firebase/account";
+import type { ResetResult } from "@/lib/firebase/password-reset";
 
 const fake = vi.hoisted(() => ({ sendReset: vi.fn(), deps: { auth: {}, fns: {} } }));
 
-vi.mock("@/lib/firebase/account", () => ({ sendReset: fake.sendReset, useAccountDeps: () => fake.deps }));
+vi.mock("@/lib/firebase/password-reset", () => ({ sendReset: fake.sendReset, useResetDeps: () => fake.deps }));
 
 import { ResetForm } from "./reset-form";
 

@@ -115,8 +115,9 @@ bukan hiasan umum.
 
 | Komponen | Keadaan / varian | Catatan |
 |---|---|---|
-| `Button` | primary (accent), secondary (surface), ghost; disabled; loading | Arcade: sudut 0, border 3 px, bayangan kotak yang "turun" saat ditekan |
+| `Button` | primary (accent), secondary (surface), ghost; disabled; loading | Arcade: sudut 0, border 3 px, bayangan kotak yang "turun" saat ditekan. Loading memakai `aria-disabled` + `aria-busy` (bukan `disabled`), jadi fokus tidak hilang dan klik/Enter diabaikan |
 | `Card` | default, highlighted | |
+| `TextField` | normal, hint, error | Label selalu terlihat. Galat di bawah field (`role="alert"`, ditautkan lewat `aria-describedby` sebelum hint), `aria-invalid`, border `--danger`. Hanya di atas `--surface`. Tinggi minimal 44 px. Border input memakai `--ink-muted` di semua tema, karena `--surface-border` (hitam) hampir tidak terlihat di atas surface Arcade malam |
 | `HUD` | dengan/tanpa streak | Streak memakai ikon api SVG, bukan emoji |
 | `LevelMap` / `LevelNode` | locked (gembok), trial-locked (gembok + "Daftar"), open, completed (centang + ikon buku funfact), current (berdenyut pelan) | Dikelompokkan per bab, dengan judul bab |
 | `ProgressTrack` + `Character` | per tema | Karakter maju `index / total` dari lebar lintasan |
