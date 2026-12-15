@@ -204,6 +204,13 @@ describe("RegisterForm", () => {
     expect(fake.replace).toHaveBeenCalledWith("/lengkapi-profil");
   });
 
+  it("sends a registered player whose profile failed to load to /profil, which shows the load error", () => {
+    fake.auth = { ...fake.auth, isGuest: false };
+    fake.player = { player: null, loading: false, error: true };
+    render(<RegisterForm />);
+    expect(fake.replace).toHaveBeenCalledWith("/profil");
+  });
+
   it("an existing account merged from /daftar shows the merge toast on /main", async () => {
     fake.registerWithEmail.mockResolvedValue({ kind: "merged" } satisfies AccountResult);
     const user = userEvent.setup();

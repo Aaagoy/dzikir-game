@@ -33,6 +33,7 @@ const fake = vi.hoisted(() => {
     client,
     listeners,
     apiPost: vi.fn(),
+    clearLeaderboardCache: vi.fn(),
     isModelCached: vi.fn(async () => true),
     push: vi.fn(),
     // Every call to the recognizer and the chime, in order, to check the chime comes after the mic is off.
@@ -69,6 +70,7 @@ vi.mock("@/lib/firebase/use-player", () => ({
     loading: false,
   }),
 }));
+vi.mock("@/lib/firebase/leaderboard-cache", () => ({ clearLeaderboardCache: fake.clearLeaderboardCache }));
 vi.mock("@/lib/theme/theme-provider", () => ({
   useTheme: () => ({ pref: "auto", resolved: { theme: "fajar", variant: "day" }, setPref: () => {} }),
 }));
@@ -142,6 +144,7 @@ beforeEach(() => {
   fake.client.stop.mockClear();
   fake.client.dispose.mockClear();
   fake.apiPost.mockReset();
+  fake.clearLeaderboardCache.mockReset();
   fake.isModelCached.mockReset();
   fake.isModelCached.mockResolvedValue(true);
   fake.push.mockClear();
@@ -240,6 +243,8 @@ describe("PlayScreen", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Level berikutnya/ })).toBeTruthy();
     expect(screen.queryByText(/Tiga level percobaan/)).toBeNull();
+    // The streak and total changed: a kept leaderboard read is dropped, so /leaderboard reads again.
+    expect(fake.clearLeaderboardCache).toHaveBeenCalledTimes(1);
   });
 
   it("chime plays after stop, only on done", async () => {
@@ -387,6 +392,7 @@ describe("PlayScreen", () => {
     const user = await startLevel(1);
     emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
     expect(await screen.findByText("Bacaanmu terlalu cepat untuk dihitung. Coba ulangi dengan tenang.")).toBeTruthy();
+    expect(fake.clearLeaderboardCache).not.toHaveBeenCalled(); // nothing was recorded
     await user.click(screen.getByRole("button", { name: "Ulangi" }));
     expect(screen.getByRole("button", { name: "Mulai" })).toBeTruthy();
     expect(counterText()).toContain("0 dari 33 bacaan");

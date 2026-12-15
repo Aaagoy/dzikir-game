@@ -1,5 +1,3 @@
-import { Timestamp } from "firebase-admin/firestore";
-
 import { newUserDoc, type UserDoc } from "@/lib/api/user-doc";
 import { getAdmin } from "@/lib/firebase/admin";
 import { type Streak } from "@/lib/game/streak";
@@ -158,7 +156,7 @@ describe("POST /api/profile/nickname", () => {
     expect((await readDoc("nicknames/budi"))?.uid).toBe(uid);
     const board = await readDoc(`leaderboard/${uid}`);
     expect(board?.nickname).toBe("Budi");
-    expect((board?.updatedAt as Timestamp).toMillis()).toBe(at(60_000).getTime());
+    expect(Object.keys(board ?? {}).sort()).toEqual(["bestStreak", "currentStreak", "lastActiveDate", "nickname", "streakSince", "totalReadings"]);
 
     // The old nickname is free for someone else.
     const other = await signUpEmail(email());
@@ -296,7 +294,7 @@ describe("POST /api/profile/avatar", () => {
     const board = await readDoc(`leaderboard/${uid}`);
     expect(board).toBeDefined();
     expect(Object.keys(board ?? {}).sort()).toEqual(
-      ["bestStreak", "currentStreak", "lastActiveDate", "nickname", "streakSince", "totalReadings", "updatedAt"].sort(),
+      ["bestStreak", "currentStreak", "lastActiveDate", "nickname", "streakSince", "totalReadings"].sort(),
     );
     expect(JSON.stringify(board)).not.toContain("data:image");
   });
@@ -347,7 +345,6 @@ describe("POST /api/profile/settings", () => {
       totalReadings: 77,
       lastActiveDate: "2026-12-12",
       streakSince: "2026-12-09",
-      updatedAt: Timestamp.fromDate(at(2000)),
     });
     const user = await readUser(uid);
     expect(user?.hideFromLeaderboard).toBe(false);
@@ -364,7 +361,6 @@ describe("GET /api/leaderboard/me", () => {
       totalReadings,
       lastActiveDate,
       streakSince: lastActiveDate,
-      updatedAt: Timestamp.fromDate(T0),
     });
   }
 

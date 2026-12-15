@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => ({
   changePassword: vi.fn(),
   deleteAccount: vi.fn(),
   compressAvatar: vi.fn(),
+  clearLeaderboardCache: vi.fn(),
   signOutToGuest: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/lib/firebase/account", () => ({
   useAccountDeps: () => fake.deps,
 }));
 vi.mock("@/lib/firebase/auth-provider", () => ({ useAuth: () => fake.auth }));
+vi.mock("@/lib/firebase/leaderboard-cache", () => ({ clearLeaderboardCache: fake.clearLeaderboardCache }));
 vi.mock("@/lib/firebase/use-player", () => ({ usePlayer: () => fake.player }));
 vi.mock("@/lib/profile/avatar-compress", () => ({ compressAvatar: fake.compressAvatar }));
 vi.mock("@/lib/theme/theme-provider", () => ({
@@ -81,6 +83,7 @@ beforeEach(() => {
     fake.changePassword,
     fake.deleteAccount,
     fake.compressAvatar,
+    fake.clearLeaderboardCache,
     fake.signOutToGuest,
     fake.push,
     fake.replace,
@@ -135,6 +138,8 @@ describe("ProfileScreen", () => {
     expect(fake.apiPost).toHaveBeenCalledWith("/api/profile/nickname", { nickname: "Zahra Ayu" }, "token-1");
     expect(await screen.findByText("Nickname diganti.")).toBeTruthy();
     expect(screen.queryByLabelText("Nickname baru")).toBeNull();
+    // The kept leaderboard read still has the old nickname: it is dropped, so /leaderboard reads again.
+    expect(fake.clearLeaderboardCache).toHaveBeenCalledTimes(1);
   });
 
   it("COOLDOWN from server shows availableAt", async () => {
@@ -158,6 +163,7 @@ describe("ProfileScreen", () => {
     expect(rename.getAttribute("aria-disabled")).toBe("true");
     expect(rename.getAttribute("aria-describedby")).toBe(note.id);
     expect(screen.queryByLabelText("Nickname baru")).toBeNull();
+    expect(fake.clearLeaderboardCache).not.toHaveBeenCalled();
   });
 
   it("password section hidden for google-only", async () => {
@@ -242,16 +248,20 @@ describe("ProfileScreen", () => {
     await user.click(toggle);
     expect(fake.apiPost).toHaveBeenCalledTimes(1);
     expect(toggle.checked).toBe(true);
+    expect(fake.clearLeaderboardCache).not.toHaveBeenCalled();
 
     resolveSave({ ok: true, data: { theme: "auto", hideFromLeaderboard: true } });
     await waitFor(() => expect(toggle.getAttribute("aria-busy")).toBeNull());
     expect(toggle.checked).toBe(true);
+    // Saved: the kept leaderboard read no longer matches, so it is dropped.
+    expect(fake.clearLeaderboardCache).toHaveBeenCalledTimes(1);
 
     // A failed save puts the switch back and says so.
     fake.apiPost.mockResolvedValueOnce({ ok: false, error: { code: "NETWORK", message: "Tidak ada koneksi. Coba lagi." } });
     await user.click(toggle);
     await waitFor(() => expect(toggle.checked).toBe(true));
     expect((await screen.findByRole("alert")).textContent).toBe("Tidak ada koneksi. Coba lagi.");
+    expect(fake.clearLeaderboardCache).toHaveBeenCalledTimes(1);
   });
 
   it("the 'Suara finis' switch is saved in this browser only", async () => {

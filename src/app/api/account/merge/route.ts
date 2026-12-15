@@ -105,7 +105,7 @@ export async function mergeAccount(req: Request, now: Date): Promise<Response> {
       if (userSnap.exists) tx.update(userRef, fields);
       else tx.set(userRef, next);
       tx.delete(guestRef);
-      const board = leaderboardDocFor(next, now);
+      const board = leaderboardDocFor(next);
       if (board) tx.set(boardRef, board);
       return { kind: "ok", streak: merged.streak, totalReadings: merged.totalReadings };
     });

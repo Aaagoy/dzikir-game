@@ -74,7 +74,7 @@ export async function completeRun(req: Request, runId: string, now: Date): Promi
         updatedAt: ts,
       });
 
-      const board = user.isGuest ? null : leaderboardDocFor({ ...doc, totalReadings, streak }, now);
+      const board = user.isGuest ? null : leaderboardDocFor({ ...doc, totalReadings, streak });
       if (board) tx.set(boardRef, board);
 
       return { kind: "ok", body };

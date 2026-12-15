@@ -315,7 +315,8 @@ describe("POST /api/runs and /api/runs/{runId}/complete", () => {
     expect(board?.totalReadings).toBe(levelTotalReadings(LEVEL_1));
     expect(board?.lastActiveDate).toBe("2026-12-12");
     expect(board?.streakSince).toBe("2026-12-12");
-    expect((board?.updatedAt as Timestamp).toMillis()).toBe(now.getTime());
+    // Nothing on the public row tells the time of day the level was finished.
+    expect(Object.keys(board ?? {}).sort()).toEqual(["bestStreak", "currentStreak", "lastActiveDate", "nickname", "streakSince", "totalReadings"]);
   });
 
   it("guest never gets a leaderboard doc", async () => {

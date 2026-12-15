@@ -160,4 +160,11 @@ describe("SignInForm", () => {
     expect(screen.getByRole("status").textContent).toBe("Membuka akunmu…");
     expect(screen.queryByRole("button", { name: "Masuk" })).toBeNull();
   });
+
+  it("sends a registered player whose profile failed to load to /profil, which shows the load error", () => {
+    fake.auth = { uid: "member-1", isGuest: false, ready: true, getIdToken: async () => "token-2" };
+    fake.player = { player: null, loading: false, error: true };
+    render(<SignInForm />);
+    expect(fake.replace).toHaveBeenCalledWith("/profil");
+  });
 });

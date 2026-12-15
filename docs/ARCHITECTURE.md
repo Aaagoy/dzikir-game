@@ -100,6 +100,8 @@ src/
     firebase/firestore.ts           getDb(): Firestore klien, hanya dimuat oleh usePlayer dan leaderboard-query
     firebase/leaderboard-query.ts   loadLeaderboard(): query 50 teratas (urutan index §5.3), disimpan di memori 60 detik,
                                     baca yang sedang berjalan dipakai bersama, gagal tidak disimpan
+    firebase/leaderboard-cache.ts   Simpanan 60 detik itu + clearLeaderboardCache(), tanpa Firestore (dipanggil setelah
+                                    ganti nickname, sembunyi/tampil, dan level selesai)
     firebase/admin.ts               Inisialisasi firebase-admin (server saja; menolak env emulator di produksi)
     firebase/auth-provider.tsx      Login anonim otomatis, useAuth(); getIdToken() mencoba login tamu sekali lagi;
                                     providers, email, refresh() setelah link, signOutToGuest()
@@ -115,7 +117,7 @@ src/
     profile/avatar-compress.ts      compressAvatar(): crop tengah -> 256×256 WebP (JPEG kalau browser tidak bisa WebP),
                                     kualitas 0,85 turun 0,1 sampai ≤ 80 KB
     api/auth.ts                     verifyRequest(): ambil & verifikasi ID token -> { uid, isGuest, authTime }
-    api/leaderboard-doc.ts          leaderboardDocFor(): isi leaderboard/{uid} atau null (dipakai semua penulis)
+    api/leaderboard-doc.ts          leaderboardDocFor(): isi leaderboard/{uid} atau null (dipakai semua penulis satu baris utuh)
     api/merge-ticket.ts             Tipe MergeTicket dan masa berlaku 10 menit
     api/client.ts                   apiPost() / apiGet(): ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
     api/errors.ts                   Bentuk error API seragam, cooldownError() untuk COOLDOWN, pesan NICKNAME_INVALID dan
@@ -240,8 +242,10 @@ Aturan:
 |---|---|
 | `nickname` | string |
 | `currentStreak`, `bestStreak`, `totalReadings` | number |
-| `lastActiveDate`, `streakSince` | `"YYYY-MM-DD"` |
-| `updatedAt` | Timestamp |
+| `lastActiveDate`, `streakSince` | `"YYYY-MM-DD"` \| null |
+
+ID dokumennya uid pemain (kode pemain acak dari Firebase Auth). Tidak ada stempel waktu di dokumen ini: dokumennya bisa
+dibaca siapa saja, jadi jam selesai level tidak boleh ikut terbaca (`/privasi` mendaftar field yang sama persis).
 
 **`mergeTickets/{ticketId}`**: `{ guestUid, createdAt, expiresAt (+10 menit), used }`. Tidak bisa dibaca klien. Tiket
 tetap tersimpan setelah dipakai atau kedaluwarsa, dan tidak dihapus saat akun dihapus (belum ada pembersihan; `/privasi`
@@ -401,7 +405,9 @@ Sisi klien (`src/lib/firebase/account.ts`). Setiap fungsi menerima `deps` (fungs
   (tamu tanpa dokumen hanya menandai tiket terpakai).
 - Tiket diminta selagi masih tamu, sebelum masuk. Kalau tiket gagal, tidak jadi masuk sehingga progres tamu aman.
   Kalau merge gagal setelah masuk, pemain tetap masuk. Galat `NETWORK`/`INTERNAL` diulang sekali dengan tiket yang
-  sama. Kalau tetap gagal, pesannya "Kamu sudah masuk, tapi progres tamu belum berhasil digabung."
+  sama. Kalau ulangan itu mendapat `MERGE_TICKET_INVALID`, percobaan pertama dianggap sudah berhasil (tiketnya terpakai,
+  hanya jawabannya yang hilang), jadi hasilnya `merged`. Kalau tetap gagal, pesannya "Kamu sudah masuk, tapi progres
+  tamu belum berhasil digabung."
 - Setelah link berhasil: `refresh()` (token baru + `reload`, supaya `isGuest` berubah), lalu `register`. Galat apa pun
   dari `register` setelah link memberi `needs-nickname` (akun sudah terdaftar, tinggal lengkapi profil).
 - Email yang sudah terdaftar saat daftar: masuk dengan password yang sama. Password salah →
@@ -427,7 +433,9 @@ Halaman (`/daftar`, `/masuk`, `/lupa-password`, `/lengkapi-profil`):
 - Cek nickname (`GET /api/nicknames/check`) jalan 400 ms setelah ketikan terakhir, hanya sebagai informasi: jawaban
   lama diabaikan dan submit tidak pernah ditahan olehnya.
 - Pemain terdaftar yang membuka `/daftar` atau `/masuk` diarahkan ke `/profil` (atau `/lengkapi-profil` kalau belum
-  punya nickname); selama itu halaman menampilkan "Membuka akunmu…", bukan form. `/lengkapi-profil` mengarahkan tamu ke `/daftar` dan pemain yang sudah punya nickname ke `/main`.
+  punya nickname); selama itu halaman menampilkan "Membuka akunmu…", bukan form. Kalau profilnya gagal dimuat
+  (`usePlayer().error`), halaman tetap mengarahkan ke `/profil`, yang menampilkan galat muat, jadi layar memuat tidak
+  menggantung. `/lengkapi-profil` mengarahkan tamu ke `/daftar` dan pemain yang sudah punya nickname ke `/main`.
 - Peta menampilkan kartu "Lengkapi profil" untuk pemain terdaftar tanpa nickname.
 - Tombol yang sedang memuat memakai `aria-disabled` (bukan `disabled`), jadi fokus tidak hilang, dan klik maupun Enter
   tidak mengirim ulang.
@@ -441,9 +449,10 @@ Rincian server:
   `activeRun` dan `lastCompletedRun` tamu dibuang. Dokumen akun dibuat kalau belum ada.
 - Tamu tanpa dokumen `users`: tiket hanya ditandai `used`, data akun tidak berubah, dan user Auth tamu tetap dihapus.
 - Leaderboard ditulis lewat `leaderboardDocFor` (hanya kalau akun punya nickname dan tidak bersembunyi).
-- Semua penulis `leaderboard/{uid}` (complete, register, merge, ganti nickname, pengaturan, cron) memakai
-  `leaderboardDocFor(user, now)` di `src/lib/api/leaderboard-doc.ts`. Fungsi ini mengembalikan null untuk tamu, pemain
-  tanpa nickname, dan pemain yang bersembunyi.
+- Setiap penulis yang menyusun satu baris `leaderboard/{uid}` utuh (complete, register, merge, ganti nickname,
+  pengaturan) memakai `leaderboardDocFor(user)` di `src/lib/api/leaderboard-doc.ts`. Fungsi ini mengembalikan null untuk
+  tamu, pemain tanpa nickname, dan pemain yang bersembunyi. Cron tidak menyusun baris: ia hanya mengubah
+  `currentStreak` menjadi 0 pada baris yang sudah ada.
 
 Bentuk request dan respons (kode: `src/app/api/nicknames/check/route.ts`, `src/app/api/account/*/route.ts`):
 
@@ -525,7 +534,10 @@ putus" di klien memakai jam perangkat (`useWibToday()`, dibaca ulang tiap 60 det
 berganti pada 00.00 WIB), sehingga jam HP yang salah hanya memengaruhi tampilan.
 
 Query leaderboard di klien: `orderBy currentStreak desc, totalReadings desc, streakSince asc, limit 50`, lewat
-`loadLeaderboard()` (`getDocs` sekali, bukan listener) yang menyimpan hasilnya di memori 60 detik. Hasilnya diurutkan
+`loadLeaderboard()` (`getDocs` sekali, bukan listener) yang menyimpan hasilnya di memori 60 detik. Simpanan itu dibuang
+(`clearLeaderboardCache()` di `leaderboard-cache.ts`, modul tanpa Firestore) setelah ganti nickname, sembunyi/tampil di
+leaderboard, dan level selesai berhasil, jadi baris pemain sendiri tidak tertinggal; baca yang masih berjalan saat
+dibuang tidak disimpan. Hasilnya diurutkan
 ulang dengan `displayLeaderboard(rows, useWibToday())`. Pemain terdaftar yang barisnya ada di 50 itu ditandai "Kamu" di
 tempatnya; yang tidak ada (dan punya nickname serta tidak bersembunyi) memanggil `GET /api/leaderboard/me` untuk baris
 "Posisi kamu". Tamu, pemain yang bersembunyi, dan pemain tanpa nickname tidak memanggilnya: mereka mendapat catatan
@@ -679,9 +691,11 @@ cara mengizinkan ulang.
 - Preferensi (`auto|fajar|malam|arcade`) disimpan di `localStorage["jariyah:theme"]`. Untuk pemain terdaftar, nilai
   di `users.theme` menang saat login, lalu disalin ke localStorage. Kodenya di `src/lib/theme/use-account-theme.ts`,
   dibagi dua supaya halaman tanpa data pemain (beranda) tidak memuat Firestore:
-  - `useApplyAccountTheme(player)` menerapkan tema akun sekali per uid per sesi. Hook ini menerima `PlayerView` dari
+  - `useApplyAccountTheme(player)` menerapkan tema akun sekali per uid per sesi. Sesi sebuah akun berakhir saat uid
+    di tab itu berganti darinya (keluar atau hapus akun), jadi masuk lagi ke akun yang sama menerapkan temanya sekali
+    lagi. Hook ini menerima `PlayerView` dari
     pemanggil dan tidak membuka listener sendiri. Dipasang di komponen yang sudah memanggil `usePlayer`: peta level
-    (`/main`), layar main (`/main/[levelId]`), dan nanti `/profil`. Pilihan lokal tamu tidak pernah ditimpa. Uid yang
+    (`/main`), layar main (`/main/[levelId]`), `/profil`, dan `/leaderboard`. Pilihan lokal tamu tidak pernah ditimpa. Uid yang
     tadinya tamu lalu menautkan akun juga tidak ditimpa dan tidak disimpan ulang di sini.
   - `useSaveAccountTheme()` dipakai `ThemePicker` (hanya `useAuth` + `apiPost`). Setelah `setPref`, pilihan pemain
     terdaftar dikirim ke `POST /api/profile/settings` dengan jeda sekitar 500 ms (pilihan terakhir yang dikirim; yang

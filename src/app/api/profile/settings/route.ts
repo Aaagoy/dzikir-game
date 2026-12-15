@@ -49,7 +49,7 @@ export async function updateSettings(req: Request, now: Date): Promise<Response>
       if (userSnap.exists) tx.update(userRef, fields);
       else tx.set(userRef, next);
       if (hideFromLeaderboard !== undefined) {
-        const board = leaderboardDocFor(next, now);
+        const board = leaderboardDocFor(next);
         if (board) tx.set(boardRef, board);
         else tx.delete(boardRef);
       }

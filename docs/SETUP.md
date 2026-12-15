@@ -171,7 +171,11 @@ Deploy rules dan index ke proyek asli **[pemilik]**: `firebase deploy --only fir
 ## 7. Deploy ke Vercel **[pemilik]**
 
 1. Import repo di https://vercel.com/new (framework terdeteksi otomatis sebagai Next.js).
-2. Isi semua env dari langkah 4 kecuali `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`, untuk Production dan Preview.
+2. Isi semua env dari langkah 4 kecuali `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` untuk **Production** (wajib). Preview
+   boleh diisi juga, tapi tidak wajib. Kalau Preview diisi, ingat dua hal:
+   - URL preview Vercel yang acak tidak ada di *Authorized domains* (langkah 4), jadi login Google gagal di sana.
+   - Preview memakai kunci admin yang sama, jadi membaca dan menulis ke Firestore asli yang sama dengan produksi.
+     Data uji dari preview ikut masuk ke data pemain sungguhan dan leaderboard.
 3. `vercel.json` sudah ada di repo, isinya:
    ```json
    { "regions": ["sin1"], "crons": [{ "path": "/api/cron/reset-streaks", "schedule": "5 17 * * *" }] }

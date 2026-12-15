@@ -10,6 +10,7 @@ import { Toast } from "@/components/ui/toast";
 import { LEVELS } from "@/content/levels";
 import { setAccountFlash } from "@/lib/firebase/account-flash";
 import { useAuth } from "@/lib/firebase/auth-provider";
+import { clearLeaderboardCache } from "@/lib/firebase/leaderboard-cache";
 import { usePlayer } from "@/lib/firebase/use-player";
 import type { PlayerView } from "@/lib/game/player";
 import { displayStreak } from "@/lib/game/streak";
@@ -276,7 +277,9 @@ function HideFromLeaderboard({ hidden }: { hidden: boolean }) {
     setSaving(true);
     const result = await post<{ hideFromLeaderboard: boolean }>("/api/profile/settings", { hideFromLeaderboard: next });
     setSaving(false);
-    if (!result.ok) {
+    if (result.ok) {
+      clearLeaderboardCache(); // the kept board still has (or lacks) this player's row
+    } else {
       setOptimistic(before);
       setError(result.error.message);
     }

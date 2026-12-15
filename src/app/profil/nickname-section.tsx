@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { NicknameField, nicknameFormatError } from "@/components/game/nickname-field";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { CooldownButton } from "@/components/ui/cooldown-button";
+import { clearLeaderboardCache } from "@/lib/firebase/leaderboard-cache";
 import { normalizeNickname } from "@/lib/game/nickname";
 import { cooldownLock, type ServerLock } from "./cooldown-lock";
 import { SectionStatus, SubHeading } from "./profile-parts";
@@ -58,6 +59,7 @@ export function NicknameSection({ nickname, changedAt, now }: NicknameSectionPro
     const result = await post<{ nickname: string; nextChangeAt: string }>("/api/profile/nickname", { nickname: next });
     setBusy(false);
     if (result.ok) {
+      clearLeaderboardCache(); // the kept board still shows the old nickname
       setDone(true);
       close();
       return;

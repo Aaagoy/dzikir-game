@@ -53,7 +53,7 @@ export async function registerAccount(req: Request, now: Date): Promise<Response
       tx.set(nameRef, { uid: user.uid, createdAt: ts });
       if (userSnap.exists) tx.update(userRef, fields);
       else tx.set(userRef, next);
-      const board = leaderboardDocFor(next, now);
+      const board = leaderboardDocFor(next);
       if (board) tx.set(boardRef, board);
       return { kind: "ok", nickname };
     });

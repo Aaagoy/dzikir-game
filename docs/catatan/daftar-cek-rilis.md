@@ -30,6 +30,8 @@ Agen AI tidak boleh mengerjakan langkah di sini: semuanya menyentuh proyek Fireb
       (kunci admin, rahasia), `CRON_SECRET` (string acak panjang), dan `NEXT_PUBLIC_MODEL_URL` dari langkah 2.
       Jangan isi `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, atau
       `GCLOUD_PROJECT`.
+  - Preview yang diisi env memakai kunci admin yang sama, jadi membaca dan menulis ke Firestore asli yang sama dengan
+    produksi. Data uji dari preview ikut masuk ke data pemain sungguhan dan leaderboard.
 - [ ] Deploy (`vercel.json` menjalankan Route Handler di `sin1`, Singapura), lalu tambahkan host produksi yang
       **persis** ke Firebase *Authentication → Settings → Authorized domains*, misalnya `dzikir-game.vercel.app` (nama
       pastinya ada di Vercel → project → Domains), ditambah domain sendiri kalau ada. Tanpa ini, login Google gagal di

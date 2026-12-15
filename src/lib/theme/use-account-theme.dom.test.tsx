@@ -67,6 +67,32 @@ describe("useApplyAccountTheme", () => {
     expect(fake.setPref).toHaveBeenCalledTimes(2);
   });
 
+  it("signing out and back in to the same account in this tab applies the account theme once again", () => {
+    as("member-7", false);
+    const { rerender } = renderHook(({ player }) => useApplyAccountTheme(player), {
+      initialProps: { player: view(false, "malam") as PlayerView | null },
+    });
+    expect(fake.setPref).toHaveBeenCalledTimes(1);
+    fake.pref = "malam";
+
+    // Signed out: a fresh guest, who picks a local theme.
+    as("guest-7", true);
+    rerender({ player: view(true, "auto") });
+    fake.pref = "arcade";
+    rerender({ player: view(true, "auto") });
+    expect(fake.setPref).toHaveBeenCalledTimes(1);
+
+    // Signed in to the same account again: its theme wins once more, and only once.
+    as("member-7", false);
+    rerender({ player: null });
+    rerender({ player: view(false, "malam") });
+    expect(fake.setPref).toHaveBeenCalledTimes(2);
+    expect(fake.setPref).toHaveBeenLastCalledWith("malam");
+    fake.pref = "malam";
+    rerender({ player: view(false, "fajar") });
+    expect(fake.setPref).toHaveBeenCalledTimes(2);
+  });
+
   it("waits for the player before applying", () => {
     as("member-3", false);
     const { rerender } = renderHook(({ player }) => useApplyAccountTheme(player), {

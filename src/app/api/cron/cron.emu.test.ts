@@ -1,5 +1,3 @@
-import { Timestamp } from "firebase-admin/firestore";
-
 import { newUserDoc, type UserDoc } from "@/lib/api/user-doc";
 import { getAdmin } from "@/lib/firebase/admin";
 import { type Streak } from "@/lib/game/streak";
@@ -35,7 +33,6 @@ async function seedUser(uid: string, streak: Streak, opts: { isGuest?: boolean; 
       totalReadings: 0,
       lastActiveDate: streak.lastActiveDate,
       streakSince: streak.since,
-      updatedAt: Timestamp.fromDate(NOW),
     });
   }
 }
@@ -122,7 +119,6 @@ describe("GET /api/cron/reset-streaks", () => {
           totalReadings: 0,
           lastActiveDate: "2026-12-01",
           streakSince: "2026-12-01",
-          updatedAt: Timestamp.fromDate(NOW),
         });
       }
       await batch.commit();

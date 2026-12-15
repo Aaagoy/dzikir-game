@@ -181,7 +181,6 @@ describe("POST /api/account/register", () => {
       totalReadings: 99,
       lastActiveDate: "2026-12-12",
       streakSince: "2026-12-11",
-      updatedAt: Timestamp.fromDate(T0),
     });
   });
 
@@ -330,6 +329,7 @@ describe("POST /api/account/merge-ticket and /api/account/merge", () => {
     expect(board?.bestStreak).toBe(31);
     expect(board?.totalReadings).toBe(3100);
     expect(board?.streakSince).toBe("2026-11-12");
+    expect(Object.keys(board ?? {}).sort()).toEqual(["bestStreak", "currentStreak", "lastActiveDate", "nickname", "streakSince", "totalReadings"]);
 
     expect(await readUser(guest.uid)).toBeUndefined();
     expect((await readDoc(`mergeTickets/${ticketId}`))?.used).toBe(true);

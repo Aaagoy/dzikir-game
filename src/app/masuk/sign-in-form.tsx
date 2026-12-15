@@ -24,7 +24,7 @@ export function SignInForm() {
   const router = useRouter();
   const deps = useAccountDeps();
   const { ready, isGuest } = useAuth();
-  const { player } = usePlayer();
+  const { player, error: playerError } = usePlayer();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,9 +47,11 @@ export function SignInForm() {
   }, []);
 
   useEffect(() => {
-    if (!ready || isGuest || inFlow || !player) return;
-    router.replace(player.nickname ? "/profil" : "/lengkapi-profil");
-  }, [ready, isGuest, inFlow, player, router]);
+    if (!ready || isGuest || inFlow) return;
+    // A profile that failed to load would leave "Membuka akunmu…" up forever: /profil shows the load error instead.
+    if (playerError) router.replace("/profil");
+    else if (player) router.replace(player.nickname ? "/profil" : "/lengkapi-profil");
+  }, [ready, isGuest, inFlow, player, playerError, router]);
 
   function finish(result: AccountResult, source: "email" | "google") {
     const step = stepAfterAccount(result, isSignedInAccount(deps));

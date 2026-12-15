@@ -69,7 +69,7 @@ export async function changeNickname(req: Request, now: Date): Promise<Response>
       if (oldNameSnap?.exists && (oldNameSnap.data() as { uid: string }).uid === user.uid) tx.delete(oldNameRef);
       if (oldNameSnap || !newNameSnap.exists) tx.set(newNameRef, { uid: user.uid, createdAt: ts });
       tx.update(userRef, fields);
-      const board = leaderboardDocFor(next, now);
+      const board = leaderboardDocFor(next);
       if (board) tx.set(boardRef, board);
       else tx.delete(boardRef);
       return { kind: "ok", nickname, nextChangeAt: new Date(now.getTime() + COOLDOWN_MS) };

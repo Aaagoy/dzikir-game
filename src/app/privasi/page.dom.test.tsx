@@ -28,6 +28,17 @@ describe("/privasi", () => {
     expect(never.textContent).toMatch(/Jariyah tidak\s+menyimpannya/);
   });
 
+  it("lists exactly the public leaderboard fields, keyed by the player code, with no time of day", () => {
+    render(<PrivacyPage />);
+    const heading = screen.getByRole("heading", { level: 3, name: "Leaderboard, bisa dibaca siapa saja" });
+    const text = heading.nextElementSibling?.textContent ?? "";
+    expect(text).toMatch(
+      /^Nickname, streak sekarang dan terbaik, total bacaan, tanggal terakhir aktif, dan tanggal streak dimulai\./,
+    );
+    expect(text).toMatch(/kode pemain acakmu \(uid\)/);
+    expect(text).not.toMatch(/jam|waktu|terakhir diubah/i);
+  });
+
   it("has no exclamation marks", () => {
     const { container } = render(<PrivacyPage />);
     expect(container.textContent).not.toContain("!");

@@ -70,9 +70,9 @@ export default function PrivacyPage() {
         <p>Email dan foto profil tidak ditampilkan ke pemain lain. Foto tidak pernah tampil di leaderboard.</p>
         <h3 className="pt-2 text-base font-bold">Leaderboard, bisa dibaca siapa saja</h3>
         <p>
-          Nickname, streak sekarang dan terbaik, total bacaan, tanggal terakhir aktif, dan tanggal streak dimulai. Hanya
-          untuk pemain terdaftar yang punya nickname dan tidak menyalakan &ldquo;Sembunyikan aku dari leaderboard&rdquo; di
-          profil.
+          Nickname, streak sekarang dan terbaik, total bacaan, tanggal terakhir aktif, dan tanggal streak dimulai. Barisnya
+          disimpan dengan kode pemain acakmu (uid) sebagai kunci. Hanya untuk pemain terdaftar yang punya nickname dan tidak
+          menyalakan &ldquo;Sembunyikan aku dari leaderboard&rdquo; di profil.
         </p>
         <h3 className="pt-2 text-base font-bold">Saat progres tamu digabung</h3>
         <p>

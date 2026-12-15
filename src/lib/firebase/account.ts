@@ -170,10 +170,14 @@ async function signInAndMerge(
     return fail(MSG.mergeFailed);
   }
   const merge = () => deps.apiPost("/api/account/merge", { ticketId: ticket.data.ticketId }, token);
-  let merged = await merge();
+  const merged = await merge();
+  if (merged.ok) return { kind: "merged" };
+  if (!RETRYABLE_MERGE_ERRORS.has(merged.error.code)) return fail(MSG.mergeFailed);
   // The ticket only works once and only for this guest, so a lost response is retried once with the same ticket.
-  if (!merged.ok && RETRYABLE_MERGE_ERRORS.has(merged.error.code)) merged = await merge();
-  return merged.ok ? { kind: "merged" } : fail(MSG.mergeFailed);
+  const retried = await merge();
+  if (retried.ok) return { kind: "merged" };
+  // An unusable ticket right after a lost answer means the first attempt went through and used it.
+  return retried.error.code === "MERGE_TICKET_INVALID" ? { kind: "merged" } : fail(MSG.mergeFailed);
 }
 
 /** After a guest was linked (same uid): publish it, save the local theme, then register the nickname if given. */

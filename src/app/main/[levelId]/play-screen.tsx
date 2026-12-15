@@ -22,6 +22,7 @@ import { Toast } from "@/components/ui/toast";
 import { apiPost, type ApiResult } from "@/lib/api/client";
 import { SignInError } from "@/lib/firebase/auth-errors";
 import { useAuth } from "@/lib/firebase/auth-provider";
+import { clearLeaderboardCache } from "@/lib/firebase/leaderboard-cache";
 import { usePlayer } from "@/lib/firebase/use-player";
 import { useApplyAccountTheme } from "@/lib/theme/use-account-theme";
 import {
@@ -243,6 +244,8 @@ function PlayLevel({ level }: { level: Level }) {
         post<CompleteResult>(`/api/runs/${runId}/complete`, {}),
         delay(live.current.reduceMotion ? 0 : FINISH_MS),
       ]);
+      // Recorded: the streak and total on the leaderboard changed, so the kept board is dropped (even if hidden meanwhile).
+      if (result.ok) clearLeaderboardCache();
       if (cancelled) return;
       dispatch(result.ok ? { type: "complete-ok", result: result.data } : { type: "complete-failed", code: result.error.code });
     })();

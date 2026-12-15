@@ -286,6 +286,26 @@ describe("signInWithEmail / signInWithGoogle", () => {
     ]);
   });
 
+  it("a retry that finds the ticket already used counts as merged: the first attempt went through but its answer was lost", async () => {
+    const { deps, apiPost, raw } = makeDeps({ guestCompletedIds: [1] });
+    apiPost.mockImplementation(async (path: string, _body: unknown, token: string) => {
+      calls.push(`POST ${path} as ${token}`);
+      if (path === "/api/account/merge-ticket") return { ok: true, data: { ticketId: "ticket-1" } };
+      const attempts = calls.filter((c) => c.startsWith("POST /api/account/merge as")).length;
+      return attempts === 1
+        ? { ok: false, error: { code: "INTERNAL", message: "Terjadi gangguan. Coba lagi." } }
+        : {
+            ok: false,
+            error: { code: "MERGE_TICKET_INVALID", message: "Penggabungan progres tidak berlaku lagi. Coba masuk sekali lagi." },
+          };
+    });
+    await expect(signInWithEmail({ email: "a@contoh.id", password: "rahasia123" }, deps)).resolves.toEqual({
+      kind: "merged",
+    });
+    expect(apiPost.mock.calls.filter(([path]) => path === "/api/account/merge")).toHaveLength(2);
+    expect(raw.signOutToGuest).not.toHaveBeenCalled();
+  });
+
   it("a merge that fails twice reports it without promising a retry merges", async () => {
     const { deps, responses, apiPost, raw } = makeDeps({ guestCompletedIds: [1] });
     responses["/api/account/merge"] = { ok: false, error: { code: "INTERNAL", message: "Terjadi gangguan. Coba lagi." } };

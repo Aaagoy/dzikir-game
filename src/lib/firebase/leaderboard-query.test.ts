@@ -69,6 +69,24 @@ describe("loadLeaderboard", () => {
     expect(fake.getDocs).toHaveBeenCalledTimes(1);
   });
 
+  it("reads again after the cache is cleared, and a read in flight during the clear is not kept", async () => {
+    await loadLeaderboard();
+    clearLeaderboardCache();
+    await loadLeaderboard();
+    expect(fake.getDocs).toHaveBeenCalledTimes(2);
+
+    // A read that started before a write (e.g. the old nickname) must not come back as the fresh result.
+    clearLeaderboardCache();
+    let finishOld!: (value: unknown) => void;
+    fake.getDocs.mockReturnValueOnce(new Promise((resolve) => (finishOld = resolve)));
+    const old = loadLeaderboard();
+    clearLeaderboardCache();
+    finishOld({ docs: [stored("u1", { ...zahra, nickname: "Lama" })] });
+    expect((await old).map((r) => r.nickname)).toEqual(["Lama"]);
+    expect((await loadLeaderboard()).map((r) => r.nickname)).toEqual(["Zahra"]);
+    expect(fake.getDocs).toHaveBeenCalledTimes(4);
+  });
+
   it("does not cache a failure", async () => {
     fake.getDocs.mockRejectedValueOnce(new Error("offline"));
     await expect(loadLeaderboard()).rejects.toThrow("offline");
