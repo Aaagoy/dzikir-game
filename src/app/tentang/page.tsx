@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { CHAPTERS } from "@/components/game/level-map";
 import { ReadList, ReadPageFrame, ReadSection, ReadSteps, TextLink } from "@/components/game/read-page";
 import { SiteNav } from "@/components/game/site-nav";
 import { Card } from "@/components/ui/card";
-import { LEVELS } from "@/content/levels";
+import { CHAPTERS, LEVELS } from "@/content/levels";
 import { TRIAL_MAX_LEVEL } from "@/lib/game/unlock";
 
 export const metadata: Metadata = { title: "Tentang | Jariyah" };

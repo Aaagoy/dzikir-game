@@ -30,21 +30,32 @@ Agen AI tidak boleh mengerjakan langkah di sini: semuanya menyentuh proyek Fireb
       (kunci admin, rahasia), `CRON_SECRET` (string acak panjang), dan `NEXT_PUBLIC_MODEL_URL` dari langkah 2.
       Jangan isi `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, atau
       `GCLOUD_PROJECT`.
-- [ ] Deploy, lalu tambahkan domain `*.vercel.app` (dan domain sendiri kalau ada) ke Firebase
-      *Authentication → Settings → Authorized domains*. Tanpa ini, login Google gagal di situs asli.
+- [ ] Deploy (`vercel.json` menjalankan Route Handler di `sin1`, Singapura), lalu tambahkan host produksi yang
+      **persis** ke Firebase *Authentication → Settings → Authorized domains*, misalnya `dzikir-game.vercel.app` (nama
+      pastinya ada di Vercel → project → Domains), ditambah domain sendiri kalau ada. Tanpa ini, login Google gagal di
+      situs asli.
+  - Daftar ini tidak menerima wildcard: `*.vercel.app` tidak berlaku.
+  - **Jangan pernah menambahkan `vercel.app` saja.** Itu mengizinkan situs siapa pun di Vercel memakai login proyek ini.
+  - URL preview Vercel yang acak tidak ada di daftar, jadi login Google gagal di sana. Jalankan uji HP yang memakai
+    Google (langkah 4) di host produksi, atau di alias preview tetap yang sudah ditambahkan ke daftar.
 - [ ] Pastikan cron jalan: setelah 00.05 WIB, Vercel → project → Cron Jobs menampilkan panggilan
       `/api/cron/reset-streaks` dengan status 200 (401 berarti `CRON_SECRET` kosong atau beda).
 
 ## 4. Uji di HP asli lewat HTTPS (PRD §7)
 
-Pakai alamat Vercel (HTTPS), karena mikrofon tidak jalan lewat HTTP biasa.
+Pakai host produksi Vercel (HTTPS), karena mikrofon tidak jalan lewat HTTP biasa, dan login Google hanya jalan di host
+yang ada di Authorized domains.
 
 - [ ] Rekam audio uji sendiri ke `eval-audio/` (jangan diunduh dari YouTube atau situs lain), lalu jalankan
       `npm run eval:speech` dan setel ambang sampai lulus batas di ARCHITECTURE §7.2.
 - [ ] Jalankan seluruh daftar PRD §7 di **Chrome Android** dan **Safari iPhone**: trial Lv 1–3 sampai funfact, Lv 4
       ditolak untuk tamu, daftar email dan Google dengan progres ikut, streak tidak berubah saat jam HP diganti,
       leaderboard, jeda 7 hari, empat tema, dan tab Network tanpa request yang membawa audio.
-- [ ] Suara finis terdengar setelah level selesai (mic sudah mati) dan diam kalau saklarnya dimatikan, di kedua HP.
+- [ ] Suara finis, di kedua HP:
+  - [ ] Terdengar setelah level selesai (mic sudah mati), dan diam kalau saklarnya dimatikan.
+  - [ ] Di iPhone, keluar dari **speaker utama, bukan speaker telepon (earpiece)**, dengan volume dan nada yang wajar
+        (dua nada lembut naik, tidak pecah dan tidak terlalu pelan).
+  - [ ] Dengan saklar menyala, pengenal suara tetap menghitung normal di level berikutnya dan saat "Ulangi".
 - [ ] Cek manual yang masih tertunda:
   - [ ] Masuk dengan Google saat email itu sudah punya akun password (penautan akun).
   - [ ] Foto profil di Safari jatuh ke JPEG dan tetap terpasang.

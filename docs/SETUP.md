@@ -101,7 +101,7 @@ FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE K
 # Vercel Cron (RAHASIA, string acak panjang)
 CRON_SECRET=
 
-# Opsional: lokasi model kalau tidak disajikan dari /models (lihat ARCHITECTURE §7.3)
+# Lokasi model. Wajib di Production (Vercel); kosong hanya untuk lokal, model dari /models (ARCHITECTURE §7.3)
 NEXT_PUBLIC_MODEL_URL=
 
 # Pengembangan lokal dengan emulator
@@ -174,12 +174,17 @@ Deploy rules dan index ke proyek asli **[pemilik]**: `firebase deploy --only fir
 2. Isi semua env dari langkah 4 kecuali `NEXT_PUBLIC_USE_FIREBASE_EMULATORS`, untuk Production dan Preview.
 3. `vercel.json` sudah ada di repo, isinya:
    ```json
-   { "crons": [{ "path": "/api/cron/reset-streaks", "schedule": "5 17 * * *" }] }
+   { "regions": ["sin1"], "crons": [{ "path": "/api/cron/reset-streaks", "schedule": "5 17 * * *" }] }
    ```
-   (17.05 UTC = 00.05 WIB. Vercel mengirim `Authorization: Bearer $CRON_SECRET` secara otomatis, jadi `CRON_SECRET`
+   (`sin1` = Singapura: Route Handler berjalan dekat Firestore di Jakarta. 17.05 UTC = 00.05 WIB. Vercel mengirim
+   `Authorization: Bearer $CRON_SECRET` secara otomatis, jadi `CRON_SECRET`
    wajib diisi di env Production. Kalau kosong, endpoint cron selalu menjawab 401 dan streak putus tidak di-reset.)
-4. Setelah deploy, tambahkan domain `*.vercel.app` (dan domain sendiri kalau ada) ke Firebase
-   *Authentication → Settings → Authorized domains*.
+4. Setelah deploy, tambahkan host produksi yang **persis** ke Firebase *Authentication → Settings → Authorized
+   domains*, misalnya `dzikir-game.vercel.app` (lihat nama pastinya di Vercel → project → Domains), ditambah domain
+   sendiri kalau ada. Daftar ini tidak menerima wildcard, jadi `*.vercel.app` tidak berlaku. **Jangan pernah menambahkan
+   `vercel.app` saja**: itu mengizinkan situs siapa pun di Vercel memakai login proyek ini.
+   URL preview Vercel yang acak (per commit) tidak ada di daftar, jadi login Google gagal di sana. Uji PRD §7 yang
+   memakai Google dijalankan di host produksi, atau di alias preview tetap yang sudah ditambahkan ke daftar.
 5. Cek: halaman terbuka, login tamu berjalan, model terunduh (langkah 5), dan level 1 bisa dimainkan dengan mic.
 6. Cek cron: setelah 00.05 WIB, *Vercel → project → Cron Jobs* menampilkan panggilan `/api/cron/reset-streaks` dengan
    status 200.

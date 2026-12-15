@@ -26,6 +26,14 @@ const ISTIGHFAR: Pick<LevelStep, "arabic" | "latin" | "meaning" | "phonemes" | "
 
 const GAME_ONLY_NOTE = (n: number) => `Hadits ini tidak menyebut jumlah tertentu. Angka ${n} hanya target di game ini.`;
 
+/** Chapter names (PRD §5), shown on the level map and /tentang. */
+export const CHAPTERS: Readonly<Record<Level["chapter"], string>> = {
+  1: "Setelah salat",
+  2: "Pagi & petang",
+  3: "Harian",
+  4: "Seratus kali sehari",
+};
+
 export const LEVELS: readonly Level[] = [
   {
     id: 1,

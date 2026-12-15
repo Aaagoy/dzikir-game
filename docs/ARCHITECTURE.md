@@ -48,7 +48,7 @@ Prinsip:
 | Server | Next.js Route Handlers (runtime Node.js) + `firebase-admin` | Bukan Edge runtime, karena firebase-admin butuh Node |
 | Suara | `@tilawa/core` 0.4.0 + `onnxruntime-web` (WASM, 1 thread) di Web Worker | Model `zipformer_a0w_ep1_a05.int8.onnx`, ±66 MB, NPL-1.2 |
 | Animasi | `motion` (Framer Motion) + SVG | Hormati `prefers-reduced-motion` |
-| Hosting | Vercel Hobby | Cron harian untuk reset streak |
+| Hosting | Vercel Hobby | Route Handler di region `sin1` (Singapura, dekat Firestore Jakarta), cron harian untuk reset streak |
 
 ## 3. Struktur folder
 
@@ -159,7 +159,7 @@ scripts/
 firestore.rules
 firestore.indexes.json
 firebase.json                       Konfigurasi emulator & deploy rules
-vercel.json                         Jadwal cron
+vercel.json                         Region fungsi (`sin1`) dan jadwal cron
 .env.example
 AGENTS.md, CLAUDE.md
 docs/catatan/daftar-cek-rilis.md    Langkah pemilik sampai rilis (Firebase, model, Vercel, uji HP asli)
@@ -243,11 +243,14 @@ Aturan:
 | `lastActiveDate`, `streakSince` | `"YYYY-MM-DD"` |
 | `updatedAt` | Timestamp |
 
-**`mergeTickets/{ticketId}`**: `{ guestUid, createdAt, expiresAt (+10 menit), used }`. Tidak bisa dibaca klien.
+**`mergeTickets/{ticketId}`**: `{ guestUid, createdAt, expiresAt (+10 menit), used }`. Tidak bisa dibaca klien. Tiket
+tetap tersimpan setelah dipakai atau kedaluwarsa, dan tidak dihapus saat akun dihapus (belum ada pembersihan; `/privasi`
+menyebutkannya).
 
 ### 5.2 Yang tidak disimpan
 
-Audio, potongan audio, fitur audio, transkrip, skor pengenalan, IP, lokasi. Analitik pihak ketiga juga tidak dipasang
+Audio, potongan audio, fitur audio, transkrip, skor pengenalan, IP (tetap terkirim bersama request dan diproses
+Firebase serta Vercel menurut kebijakan mereka, tapi tidak disimpan Jariyah), lokasi. Analitik pihak ketiga juga tidak dipasang
 di versi ini.
 
 Di browser (bukan Firestore): `localStorage["jariyah:theme"]` (§8), `localStorage["jariyah:sound"]` (saklar suara finis,
@@ -695,7 +698,8 @@ cara mengizinkan ulang.
 - Service account hanya ada di env server (`FIREBASE_ADMIN_*`). Tidak pernah memakai prefix `NEXT_PUBLIC_`.
 - `src/lib/firebase/admin.ts` diawali `import "server-only"`.
 - Semua input API divalidasi skema (misalnya `zod`).
-- Firebase Auth: tambahkan domain Vercel ke *Authorized domains*. Aktifkan *email enumeration protection*.
+- Firebase Auth: tambahkan host produksi Vercel yang persis (misalnya `dzikir-game.vercel.app`) ke *Authorized domains*;
+  daftar itu tidak menerima wildcard, dan `vercel.app` saja tidak boleh ditambahkan. Aktifkan *email enumeration protection*.
 - Batas trial, level terbuka, cooldown, dan durasi wajar semuanya dicek di server.
 - Kecurangan tetap mungkin, misalnya klien palsu yang menunggu cukup lama lalu memanggil `complete`. Ini diterima
   sebagai batas wajar karena audio memang tidak boleh dikirim untuk diverifikasi. Tulis hal ini di halaman Tentang.

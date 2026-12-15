@@ -1,17 +1,8 @@
-import { LEVELS } from "@/content/levels";
-import type { Level } from "@/content/types";
+import { CHAPTERS, LEVELS } from "@/content/levels";
 import { Card } from "@/components/ui/card";
 import { levelNodeStates } from "@/lib/game/level-nodes";
 import type { PlayerView } from "@/lib/game/player";
 import { LevelNode } from "./level-node";
-
-/** Chapter names (PRD §5), shared by the map and /tentang. */
-export const CHAPTERS: Record<Level["chapter"], string> = {
-  1: "Setelah salat",
-  2: "Pagi & petang",
-  3: "Harian",
-  4: "Seratus kali sehari",
-};
 
 type LevelMapProps = { player: PlayerView; onOpenFunfact(levelId: number): void };
 

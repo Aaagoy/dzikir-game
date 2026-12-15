@@ -88,6 +88,8 @@ function memoryStorage(): Storage {
 
 beforeEach(() => {
   vi.stubGlobal("localStorage", memoryStorage());
+  setSoundEnabled(true); // a working write clears any in-memory choice left by an earlier test
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -163,6 +165,21 @@ describe("finish chime", () => {
     expect(readSoundEnabled()).toBe(false);
     setSoundEnabled(true);
     expect(localStorage.getItem(SOUND_STORAGE_KEY)).toBe("on");
+    expect(readSoundEnabled()).toBe(true);
+  });
+
+  it("keeps the choice when only writing fails (the switch does not snap back)", () => {
+    const stored = memoryStorage();
+    stored.setItem(SOUND_STORAGE_KEY, "on");
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => stored.getItem(k),
+      setItem: () => {
+        throw new Error("quota");
+      },
+    });
+    setSoundEnabled(false);
+    expect(readSoundEnabled()).toBe(false);
+    setSoundEnabled(true);
     expect(readSoundEnabled()).toBe(true);
   });
 

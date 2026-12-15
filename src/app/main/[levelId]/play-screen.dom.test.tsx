@@ -17,7 +17,7 @@ type Listener = (s: MicState, e?: FromWorker) => void;
 const fake = vi.hoisted(() => {
   const listeners = new Set<(s: string, e?: unknown) => void>();
   const client = {
-    state: "idle",
+    state: "idle" as string,
     starting: false,
     unsupportedReason: null,
     subscribe: (fn: (s: string, e?: unknown) => void) => {
@@ -146,6 +146,8 @@ beforeEach(() => {
   fake.isModelCached.mockResolvedValue(true);
   fake.push.mockClear();
   fake.order.length = 0;
+  fake.client.state = "idle";
+  fake.client.starting = false;
   fake.sound = { enabled: true, setEnabled: vi.fn() };
   fake.client.stop.mockImplementation(() => void fake.order.push("stop"));
   fake.playFinishChime.mockReset();
@@ -260,6 +262,27 @@ describe("PlayScreen", () => {
     expect(fake.playFinishChime).toHaveBeenCalledTimes(1);
     expect(fake.order).toEqual(["stop", "chime:idle"]);
   });
+
+  for (const [label, micOn] of [
+    ["listening", () => void (fake.client.state = "listening")],
+    ["starting", () => void (fake.client.starting = true)],
+  ] as const) {
+    it(`plays no chime at done while the mic is ${label} again`, async () => {
+      let answer!: (r: ApiResult<unknown>) => void;
+      fake.apiPost.mockImplementation(async (path: string) => {
+        if (path === "/api/runs") return { ok: true, data: { runId: RUN_ID } };
+        return new Promise<ApiResult<unknown>>((resolve) => (answer = resolve));
+      });
+      await startLevel(1);
+      emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+      await waitFor(() => expect(fake.client.stop).toHaveBeenCalled());
+      micOn(); // the mic came back on between stop() and the server's answer
+      await act(async () => answer(COMPLETE_OK));
+      await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" });
+      expect(fake.playFinishChime).not.toHaveBeenCalled();
+      expect(fake.order).toEqual(["stop"]);
+    });
+  }
 
   it("plays no chime when the result fails, or when the sound is off", async () => {
     routeApi({ complete: [{ ok: false, error: { code: "TOO_FAST", message: "" } }] });

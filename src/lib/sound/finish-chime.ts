@@ -34,16 +34,18 @@ export type ChimeContextFactory = () => ChimeContext | null;
 
 // --- Setting ---
 
-// Used only when localStorage refuses (blocked storage), so the choice still holds for this visit.
+// Set only when the last write to localStorage failed (blocked storage, quota), so the choice still holds for this
+// visit even if reading still works and would return the older stored value. Cleared by the next successful write.
 let memoryEnabled: boolean | null = null;
 const listeners = new Set<() => void>();
 
 /** True unless the player switched the chime off. */
 export function readSoundEnabled(): boolean {
+  if (memoryEnabled !== null) return memoryEnabled;
   try {
     return localStorage.getItem(SOUND_STORAGE_KEY) !== "off";
   } catch {
-    return memoryEnabled ?? true;
+    return true;
   }
 }
 
