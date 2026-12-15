@@ -182,16 +182,33 @@ describe("PlayScreen", () => {
     expect(fake.client.start).toHaveBeenCalledWith(1, 0, 0);
   });
 
-  it("asks before downloading the model, and starts only after the player agrees", async () => {
+  it("starts at once when the model is not cached yet, and asks for patience until the recognizer listens", async () => {
     fake.isModelCached.mockResolvedValue(false);
     const user = userEvent.setup();
     render(<PlayScreen levelId={1} />);
     await user.click(screen.getByRole("button", { name: "Mulai" }));
-    const confirm = await screen.findByRole("button", { name: "Unduh 69 MB" });
-    expect(fake.apiPost).not.toHaveBeenCalled();
-    await user.click(confirm);
     await waitFor(() => expect(fake.client.start).toHaveBeenCalledWith(1, 0, 0));
     expect(fake.apiPost).toHaveBeenCalledWith("/api/runs", { levelId: 1 }, "token-1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    emit("downloading", { type: "progress", loaded: 40, total: 100 });
+    expect(screen.getByText("Mohon bersabar")).toBeTruthy();
+    expect(screen.getByText("Memuat pengenal suara…")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bMB\b/); // no download size is shown
+    emit("loading-model", { type: "progress", loaded: 100, total: 100 });
+    expect(screen.getByText("Mohon bersabar")).toBeTruthy();
+
+    emit("listening");
+    expect(screen.queryByText("Mohon bersabar")).toBeNull();
+  });
+
+  it("does not ask for patience when the model is already in the cache", async () => {
+    const user = userEvent.setup();
+    render(<PlayScreen levelId={1} />);
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    await waitFor(() => expect(fake.client.start).toHaveBeenCalledWith(1, 0, 0));
+    emit("loading-model");
+    expect(screen.queryByText("Mohon bersabar")).toBeNull();
   });
 
   it("counts hits of the current step and vibrates 15 ms for each", async () => {

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Profil | Jariyah" };
 
 export default function ProfilePage() {
   return (
-    <AccountPageFrame title="Profil" nav={<SiteNav current="profile" />}>
+    <AccountPageFrame title="Profil" nav={<SiteNav current="profile" />} wide>
       <ProfileScreen />
     </AccountPageFrame>
   );

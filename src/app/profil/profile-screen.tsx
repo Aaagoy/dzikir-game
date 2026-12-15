@@ -75,7 +75,7 @@ export function ProfileScreen() {
     body = <Status>Profil hanya untuk pemain terdaftar. Membuka halaman daftar…</Status>;
   } else if (error) {
     body = (
-      <Card>
+      <Card className={NARROW}>
         <SectionError>Tidak bisa memuat profil. Periksa koneksi, lalu muat ulang.</SectionError>
       </Card>
     );
@@ -105,9 +105,12 @@ export function ProfileScreen() {
   return body;
 }
 
+/** The page is app-wide on a laptop (two columns of settings); a lone status card keeps the phone width. */
+const NARROW = "w-full max-w-phone self-center";
+
 function Status({ children }: { children: string }) {
   return (
-    <Card>
+    <Card className={NARROW}>
       <p role="status" className="text-sm font-semibold text-ink-muted">
         {children}
       </p>
@@ -145,77 +148,88 @@ function ProfileContent({
   const themeHeadingId = useId();
 
   return (
-    <>
-      <Card className="flex flex-col gap-5">
-        <div className="flex items-center gap-4">
-          <Avatar nickname={player.nickname} src={player.avatar} size={80} />
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-xl leading-snug font-bold break-words theme-arcade:font-pixel theme-arcade:text-lg">
-              {player.nickname ?? "Belum ada nickname"}
-            </h2>
-            {email && <p className="text-sm break-all text-ink-muted">{email}</p>}
+    // Two columns from `lg`: who you are and your standing on the left, settings and the account on the right. The DOM
+    // order is the same as the one column on a phone.
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div className="flex flex-col gap-4">
+        <Card className="flex flex-col gap-5">
+          <div className="flex items-center gap-4">
+            <Avatar nickname={player.nickname} src={player.avatar} size={80} />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h2 className="text-xl leading-snug font-bold break-words theme-arcade:font-pixel theme-arcade:text-lg">
+                {player.nickname ?? "Belum ada nickname"}
+              </h2>
+              {email && <p className="text-sm break-all text-ink-muted">{email}</p>}
+            </div>
           </div>
-        </div>
-        <Divider />
-        <PhotoSection hasPhoto={player.avatar !== null} changedAt={player.avatarChangedAt} now={now} />
-        <Divider />
-        <NicknameSection nickname={player.nickname} changedAt={player.nicknameChangedAt} now={now} />
-      </Card>
-
-      <Stats player={player} />
-
-      <Card className="flex flex-col gap-4">
-        <SectionHeading>Leaderboard</SectionHeading>
-        <HideFromLeaderboard hidden={player.hideFromLeaderboard} />
-      </Card>
-
-      <section aria-labelledby={themeHeadingId} className="flex flex-col gap-3 pt-2">
-        <div className="flex flex-col gap-1 px-1">
-          <h2 id={themeHeadingId} className="text-lg font-bold text-ink theme-arcade:font-pixel theme-arcade:text-base">
-            Tema
-          </h2>
-          <p className="text-sm text-ink-muted">Tersimpan di akunmu, jadi ikut saat kamu masuk dari HP lain.</p>
-        </div>
-        <ThemePicker />
-      </section>
-
-      <Card className="flex flex-col gap-4">
-        <SectionHeading>Suara</SectionHeading>
-        <SoundSection />
-      </Card>
-
-      {usesPassword && (
-        <Card>
-          <PasswordSection />
+          <Divider />
+          <PhotoSection hasPhoto={player.avatar !== null} changedAt={player.avatarChangedAt} now={now} />
+          <Divider />
+          <NicknameSection nickname={player.nickname} changedAt={player.nicknameChangedAt} now={now} />
         </Card>
-      )}
 
-      <Card className="flex flex-col gap-4">
-        <SectionHeading>Akun</SectionHeading>
-        <div className="flex flex-col gap-3">
-          <p className="text-sm leading-relaxed text-ink-muted">
-            Setelah keluar, kamu kembali bermain sebagai tamu baru. Progres akunmu tetap tersimpan.
-          </p>
-          <Button variant="secondary" className="self-start" loading={signingOut} onClick={onSignOut}>
-            Keluar
-          </Button>
-          {signOutError && (
-            <Toast kind="error" onClose={onDismissSignOutError}>
-              {signOutError}
-            </Toast>
-          )}
-        </div>
-        <Divider />
-        <div className="flex flex-col gap-3">
-          <h3 className="text-base leading-snug font-bold">Hapus akun</h3>
-          <p className="text-sm leading-relaxed text-ink-muted">
-            Menghapus profil, progres, nickname, dan posisimu di leaderboard untuk selamanya.
-          </p>
-          <Button variant="secondary" className="self-start" onClick={() => setDeleting(true)}>
-            Hapus akun
-          </Button>
-        </div>
-      </Card>
+        <Stats player={player} />
+
+        <Card className="flex flex-col gap-4">
+          <SectionHeading>Leaderboard</SectionHeading>
+          <HideFromLeaderboard hidden={player.hideFromLeaderboard} />
+        </Card>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <section aria-labelledby={themeHeadingId} className="flex flex-col gap-3 pt-2">
+          <div className="flex flex-col gap-1 px-1">
+            <h2
+              id={themeHeadingId}
+              className="text-lg font-bold text-ink theme-arcade:font-pixel theme-arcade:text-base"
+            >
+              Tema
+            </h2>
+            <p className="text-sm text-ink-muted">
+              Tersimpan di akunmu, jadi ikut saat kamu masuk dari perangkat lain.
+            </p>
+          </div>
+          <ThemePicker />
+        </section>
+
+        <Card className="flex flex-col gap-4">
+          <SectionHeading>Suara</SectionHeading>
+          <SoundSection />
+        </Card>
+
+        {usesPassword && (
+          <Card>
+            <PasswordSection />
+          </Card>
+        )}
+
+        <Card className="flex flex-col gap-4">
+          <SectionHeading>Akun</SectionHeading>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm leading-relaxed text-ink-muted">
+              Setelah keluar, kamu kembali bermain sebagai tamu baru. Progres akunmu tetap tersimpan.
+            </p>
+            <Button variant="secondary" className="self-start" loading={signingOut} onClick={onSignOut}>
+              Keluar
+            </Button>
+            {signOutError && (
+              <Toast kind="error" onClose={onDismissSignOutError}>
+                {signOutError}
+              </Toast>
+            )}
+          </div>
+          <Divider />
+          <div className="flex flex-col gap-3">
+            <h3 className="text-base leading-snug font-bold">Hapus akun</h3>
+            <p className="text-sm leading-relaxed text-ink-muted">
+              Menghapus profil, progres, nickname, dan posisimu di leaderboard untuk selamanya.
+            </p>
+            <Button variant="secondary" className="self-start" onClick={() => setDeleting(true)}>
+              Hapus akun
+            </Button>
+          </div>
+        </Card>
+      </div>
 
       {deleting && (
         <DeleteAccountDialog
@@ -226,7 +240,7 @@ function ProfileContent({
           onClose={() => setDeleting(false)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -263,7 +277,10 @@ function HideFromLeaderboard({ hidden }: { hidden: boolean }) {
   const labelId = useId();
   const hintId = useId();
   // The value shown while the account document has not caught up yet, with the stored value it was based on.
-  const [optimistic, setOptimistic] = useState<{ value: boolean; from: boolean } | null>(null);
+  const [optimistic, setOptimistic] = useState<{
+    value: boolean;
+    from: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shown = optimistic && optimistic.from === hidden ? optimistic.value : hidden;

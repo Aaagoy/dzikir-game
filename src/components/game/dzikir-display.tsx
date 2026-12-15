@@ -5,7 +5,8 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 import type { LevelStep } from "@/content/types";
 
-const ARABIC = "font-arabic text-[44px] leading-[1.6]";
+/** Lafal: 44 px on a phone, 56 px on a wide screen (DESIGN-SYSTEM §4). */
+const ARABIC = "font-arabic text-[44px] leading-[1.6] lg:text-[56px]";
 
 type DzikirDisplayProps = { step: LevelStep; done: number; stepLabel?: string };
 

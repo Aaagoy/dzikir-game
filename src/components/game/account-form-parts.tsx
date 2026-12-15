@@ -55,13 +55,22 @@ export function SkyLink({ href, children }: { href: string; children: ReactNode 
   );
 }
 
-/** The page frame of the account pages: back link, title, an optional `nav` (SiteNav on /profil), and a 480 px column. */
-export function AccountPageFrame({ title, nav, children }: { title: string; nav?: ReactNode; children: ReactNode }) {
+type AccountPageFrameProps = { title: string; nav?: ReactNode; wide?: boolean; children: ReactNode };
+
+/**
+ * The page frame of the account pages: back link, title, an optional `nav` (SiteNav on /profil), and the content. A
+ * form keeps the 480 px phone column, centred under the app-wide header on a laptop; `wide` (the profile) uses the
+ * full app width, where the page lays out its own columns.
+ */
+export function AccountPageFrame({ title, nav, wide = false, children }: AccountPageFrameProps) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <HUD title={title} backHref="/main" />
-      {nav}
-      <div className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-10">{children}</div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-app flex-col">
+      <HUD title={title} backHref="/main" nav={nav} />
+      <div
+        className={`mx-auto flex w-full flex-1 flex-col gap-4 px-4 pt-2 pb-10 lg:pt-4 ${wide ? "max-w-app lg:px-6" : "max-w-phone"}`}
+      >
+        {children}
+      </div>
     </main>
   );
 }

@@ -11,8 +11,8 @@ import { Counter } from "@/components/game/counter";
 import { DzikirDisplay } from "@/components/game/dzikir-display";
 import { FunfactCard } from "@/components/game/funfact-card";
 import { HUD } from "@/components/game/hud";
+import { FirstLoadNotice } from "@/components/game/first-load-notice";
 import { MicIndicator } from "@/components/game/mic-indicator";
-import { ModelDownloadDialog } from "@/components/game/model-download-dialog";
 import { ProgressTrack } from "@/components/game/progress-track";
 import { SkyDecor } from "@/components/game/sky-decor";
 import { TrialGate } from "@/components/game/trial-gate";
@@ -45,8 +45,6 @@ import { checkSupport, type UnsupportedReason } from "@/lib/speech/support";
 import { playFinishChime, prepareFinishChime, releaseFinishChime, useFinishSound } from "@/lib/sound/finish-chime";
 import { useWibToday } from "@/lib/time/use-wib-today";
 
-/** Download size shown before the first start (the int8 model is ~66 MB; rounded up for the prompt). */
-const MODEL_SIZE_MB = 69;
 /** The plane reaches the finish before the funfact card rises (DESIGN-SYSTEM §8). */
 const FINISH_MS = 600;
 const VIBRATE_MS = 15;
@@ -132,7 +130,8 @@ function PlayLevel({ level }: { level: Level }) {
   const [download, setDownload] = useState<{ loaded: number; total: number } | undefined>(undefined);
   const [workerError, setWorkerError] = useState<WorkerErrorCode | null>(null);
   const [unsupported, setUnsupported] = useState<UnsupportedReason | null>(null);
-  const [askDownload, setAskDownload] = useState(false);
+  // The model was not in the cache at the last start: the first load is slow, so the screen asks for patience.
+  const [firstLoad, setFirstLoad] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const clientRef = useRef<RecognizerClient | null>(null);
   // Values for effects keyed on phase only.
@@ -164,7 +163,10 @@ function PlayLevel({ level }: { level: Level }) {
         setMic(s);
         setMicStarting(c.starting);
         setUnsupported(c.unsupportedReason);
-        if (s === "listening") setWorkerError(null);
+        if (s === "listening") {
+          setWorkerError(null);
+          setFirstLoad(false); // loaded: later starts read the model from the cache
+        }
         if (!e) return;
         switch (e.type) {
           case "progress":
@@ -204,7 +206,7 @@ function PlayLevel({ level }: { level: Level }) {
       clientRef.current = null;
       releaseFinishChime();
       dispatch({ type: "retry" });
-      setAskDownload(false);
+      setFirstLoad(false);
       setPreparing(false);
       setMic("idle");
       setMicStarting(false);
@@ -283,15 +285,7 @@ function PlayLevel({ level }: { level: Level }) {
     const cached = await isModelCached(MODEL_URL);
     if (gen !== generation.current) return; // hidden meanwhile: the hide already reset the screen
     setPreparing(false);
-    if (!cached) {
-      setAskDownload(true);
-      return;
-    }
-    void beginRun();
-  }
-
-  function onConfirmDownload() {
-    setAskDownload(false);
+    setFirstLoad(!cached);
     void beginRun();
   }
 
@@ -353,6 +347,11 @@ function PlayLevel({ level }: { level: Level }) {
   const stepLabel = multiStep ? `Bagian ${state.stepIndex + 1} dari ${level.steps.length}` : undefined;
   const active = state.phase === "playing" || state.phase === "paused";
   const micRunning = state.phase === "playing" && (micStarting || MIC_RUNNING.includes(mic));
+  // From the click until the recognizer listens: the run starting on the server, then the model loading.
+  const loadingFirstTime =
+    firstLoad &&
+    (state.phase === "starting" ||
+      (state.phase === "playing" && (micStarting || mic === "downloading" || mic === "loading-model")));
 
   return (
     <Frame header={header}>
@@ -378,7 +377,7 @@ function PlayLevel({ level }: { level: Level }) {
             <Counter done={finished ? stepTotal : state.done} total={stepTotal} finished={finished} />
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="mx-auto flex w-full max-w-phone flex-col gap-3">
             {state.phase === "failed" && (
               <FailedPanel
                 state={state}
@@ -389,6 +388,8 @@ function PlayLevel({ level }: { level: Level }) {
             )}
 
             {active && <MicProblem mic={mic} unsupported={unsupported} workerError={workerError} />}
+
+            {loadingFirstTime && <FirstLoadNotice progress={download} />}
 
             {(state.phase === "ready" || state.phase === "starting") && (
               <Button
@@ -428,25 +429,21 @@ function PlayLevel({ level }: { level: Level }) {
           </div>
         </>
       )}
-
-      <ModelDownloadDialog
-        open={askDownload}
-        sizeMb={MODEL_SIZE_MB}
-        onConfirm={onConfirmDownload}
-        onCancel={() => setAskDownload(false)}
-      />
     </Frame>
   );
 }
 
-/** Centre column (max 480 px on desktop, DESIGN-SYSTEM §1) over the theme's sky decoration. */
+/**
+ * The play screen over the theme's sky decoration (DESIGN-SYSTEM §6): the header spans the app width, the track and the
+ * reading a wider centre column on a laptop, and the controls stay a phone-wide column under them.
+ */
 function Frame({ header, children }: { header: ReactNode; children: ReactNode }) {
   return (
-    <main className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
+    <main className="relative mx-auto flex min-h-dvh w-full max-w-app flex-col">
       <SkyDecor />
       <div className="relative flex flex-1 flex-col">
         {header}
-        <div className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-8">{children}</div>
+        <div className="mx-auto flex w-full max-w-read flex-1 flex-col gap-6 px-4 pt-2 pb-8 lg:pb-12">{children}</div>
       </div>
     </main>
   );

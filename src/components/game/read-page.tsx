@@ -4,14 +4,15 @@ import { HUD } from "./hud";
 
 /**
  * Frame of the reading pages (/tentang, /privasi): back link to the home page, title, an optional `nav`, and prose on
- * the sky in a 480 px column. Static: no Firebase, no model.
+ * the sky in a reading column (about 70 characters a line on a laptop). Static: no Firebase, no model.
  */
 export function ReadPageFrame({ title, nav, children }: { title: string; nav?: ReactNode; children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <HUD title={title} backHref="/" />
-      {nav}
-      <div className="flex flex-1 flex-col gap-10 px-5 pt-4 pb-14 text-base leading-relaxed text-ink">{children}</div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-app flex-col">
+      <HUD title={title} backHref="/" nav={nav} />
+      <div className="mx-auto flex w-full max-w-read flex-1 flex-col gap-10 px-5 pt-4 pb-14 text-base leading-relaxed text-ink lg:pt-8">
+        {children}
+      </div>
     </main>
   );
 }

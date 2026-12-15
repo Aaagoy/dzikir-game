@@ -11,7 +11,8 @@ Mockup awal ketiga gaya (referensi suasana, bukan desain final): `.superpowers/b
    (warna, bentuk sudut, bayangan, font judul, ilustrasi).
 3. **Tenang dalam gerak.** Gerakan menandai kemajuan (karakter maju, hitungan naik), bukan sekadar hiasan.
 4. **Terbaca untuk semua.** Kontras WCAG AA, teks fungsional minimal 12 px, dan lafal Arab minimal 36 px di layar main.
-5. **HP lebih dulu.** Rancang untuk lebar 360–430 px. Desktop memakai kolom tengah maksimal 480 px untuk layar main.
+5. **HP lebih dulu, nyaman di laptop.** Rancang untuk lebar 360–430 px dulu. Dari `lg` (1024 px) halaman memakai
+   lebar laptop (§6a): header satu baris, peta dan profil dua kolom, teks dalam ukuran baca.
 
 ## 2. Tema
 
@@ -111,6 +112,21 @@ bukan hiasan umum.
 - Bacaan panjang: semua penggalan tampil dalam daftar yang bisa digulir. Penggalan aktif berwarna `--ink`,
   yang sudah lewat diberi centang, dan yang belum berwarna `--ink-muted`.
 
+## 6a. Lebar halaman (HP dan laptop)
+
+Token di `globals.css` (`@theme`): `max-w-phone` 30rem (480 px), `max-w-read` 42rem (672 px, sekitar 70 karakter teks
+setelah padding), `max-w-app` 72rem (1152 px). Breakpoint: `md` 768 px dan `lg` 1024 px.
+
+| Halaman | HP | Laptop |
+|---|---|---|
+| Header (`HUD` + `SiteNav`) | judul di baris pertama, `SiteNav` ubin 56 px di baris kedua | satu baris selebar `max-w-app`: kembali, judul, tautan navigasi (ikon + label, 44 px), streak |
+| Beranda | satu kolom | dua kolom dari `lg`: perkenalan + "Main sekarang" (tombol tidak selebar kolom) di kiri, "Pilih tema" di panel kanan |
+| Peta level | satu kolom | dua kolom koran dari `md` (Bab 1–2 lalu 3–4), tanpa celah di bawah bab yang pendek |
+| Layar main | satu kolom | lintasan dan bacaan di `max-w-read`, lafal 56 px dari `lg`, tombol tetap di kolom `max-w-phone` |
+| Leaderboard, Tentang, Privasi | satu kolom | `max-w-read` di tengah |
+| Profil | satu kolom | dua kolom dari `lg` (identitas, statistik, leaderboard; lalu tema, suara, password, akun), urutan DOM sama |
+| Formulir akun (daftar, masuk, lupa password, lengkapi profil) | satu kolom | tetap `max-w-phone` di tengah, di bawah header selebar laptop |
+
 ## 7. Komponen
 
 | Komponen | Keadaan / varian | Catatan |
@@ -118,23 +134,23 @@ bukan hiasan umum.
 | `Button` | primary (accent), secondary (surface), ghost, danger (`--danger`, teks `--surface`; hanya untuk langkah terakhir yang tidak bisa dibatalkan, misalnya "Hapus akun permanen"); disabled; loading | Arcade: sudut 0, border 3 px, bayangan kotak yang "turun" saat ditekan. Loading memakai `aria-disabled` + `aria-busy` (bukan `disabled`), jadi fokus tidak hilang dan klik/Enter diabaikan |
 | `Card` | default, highlighted | |
 | `TextField` | normal, hint, error | Label selalu terlihat. Galat di bawah field (`role="alert"`, ditautkan lewat `aria-describedby` sebelum hint), `aria-invalid`, border `--danger`. Hanya di atas `--surface`. Tinggi minimal 44 px. Border input memakai `--ink-muted` di semua tema, karena `--surface-border` (hitam) hampir tidak terlihat di atas surface Arcade malam |
-| `HUD` | dengan/tanpa streak | Streak memakai ikon api SVG, bukan emoji |
+| `HUD` | dengan/tanpa streak, dengan/tanpa `nav` | Streak memakai ikon api SVG, bukan emoji. `nav` (SiteNav) di baris kedua di HP, sebaris dengan judul dari `lg` |
 | `LevelMap` / `LevelNode` | locked (gembok), trial-locked (gembok + "Daftar"), open, completed (centang + ikon buku funfact), current (berdenyut pelan) | Dikelompokkan per bab, dengan judul bab |
 | `ProgressTrack` + `Character` | per tema | Karakter maju `index / total` dari lebar lintasan |
 | `DzikirDisplay` | single, multi-step, segmented | |
 | `Counter` | normal, selesai | `aria-live="polite"`, diumumkan tiap 1 bacaan untuk target ≤ 33, dan tiap 10 untuk target lebih besar |
-| `MicIndicator` | idle, downloading (persen), loading-model, listening (ikut rms), paused, denied, mic-lost, unsupported, error | Teks status selalu ada, bukan cuma warna |
-| `ModelDownloadDialog` | info ukuran + peringatan kuota → progres → selesai | |
+| `MicIndicator` | idle, downloading ("Memuat pengenal suara…" + persen), loading-model, listening (ikut rms), paused, denied, mic-lost, unsupported, error | Teks status selalu ada, bukan cuma warna |
+| `FirstLoadNotice` | tampil dari Mulai sampai mendengarkan, hanya saat model belum di cache | "Mohon bersabar": pertama kali main butuh waktu memuat agak lama, berikutnya lebih cepat. Garis progres ikut unduhan (dekoratif; persen ada di `MicIndicator`). Tanpa ukuran unduhan |
 | `FunfactCard` | normal, dengan catatan "target game" | Isi: judul, faedah, rujukan (kecil), tombol lanjut/ulangi |
 | `TrialGate` | ajakan daftar setelah Lv 3 / di Lv 4 | "Progres kamu ikut tersimpan" |
 | `ThemePicker` | 4 pilihan dengan pratinjau mini | Tamu juga bisa |
 | `Avatar` | foto, default (inisial di atas warna tema) | Inisial = huruf pertama nickname, `--on-accent` di atas `--accent`; tanpa nickname: ikon orang. Bentuk ikut `--radius-control` (bulat di Fajar, sudut membulat di Malam, kotak di Arcade). Foto memakai `alt="Foto profil {nickname}"`, inisial `aria-hidden` karena nickname selalu tampil di sebelahnya. Foto hanya untuk profil milik sendiri |
 | `CooldownButton` | aktif, terkunci + tanggal tersedia | Terkunci: `aria-disabled` (tetap bisa difokus, klik diabaikan) dan di bawahnya "Bisa diganti lagi pada {tanggal}" yang ditautkan lewat `aria-describedby`. Kalau server menjawab `COOLDOWN`, pesan server yang dipakai |
 | `LeaderboardRow` | biasa, "kamu", top 3 | Peringkat, avatar inisial (tanpa foto), nickname, total bacaan kecil di bawahnya (penentu kalau seri), dan streak (ikon api, angka, "hari"). Top 3 (hanya kalau streak yang tampil > 0): lencana peringkat bergaris + ikon penghargaan. "Kamu": label "Kamu" (`--on-accent` di atas `--accent`) + latar `--accent` tipis. Jadi tidak hanya dibedakan warna. Pembaca layar mendengar "Peringkat N", nickname, "Streak N hari", dan total bacaan |
-| `SiteNav` | item aktif (`aria-current="page"`), biasa | Di bawah HUD peta, leaderboard, profil, dan Tentang: Peta, Leaderboard, Profil (tamu: Daftar), Tentang. Ikon + label teks, tinggi 56 px; item aktif berupa ubin `--surface` dengan bayangan kartu. Kolom Leaderboard lebih lebar supaya labelnya satu baris di 360 px. Hanya memakai `useAuth`, tanpa Firestore; slot akun dikosongkan sampai status login diketahui |
+| `SiteNav` | item aktif (`aria-current="page"`), biasa | Lewat prop `nav` di HUD: di bawah judul di HP, sebaris dari `lg` (ikon dan label sebaris, tinggi 44 px). Di peta, leaderboard, profil, dan Tentang: Peta, Leaderboard, Profil (tamu: Daftar), Tentang. Ikon + label teks, tinggi 56 px; item aktif berupa ubin `--surface` dengan bayangan kartu. Kolom Leaderboard lebih lebar supaya labelnya satu baris di 360 px. Hanya memakai `useAuth`, tanpa Firestore; slot akun dikosongkan sampai status login diketahui |
 | `Toast` | info, sukses, error | |
 | Saklar "Suara finis" | layar selesai (tombol ghost kecil, `role="switch"`, ikon speaker + "Nyala"/"Mati"), profil (saklar seperti "Sembunyikan aku") | Status tidak hanya lewat warna: ikon dan kata berganti. Tersimpan di browser saja |
-| `ReadPageFrame` | /tentang, /privasi | Halaman baca: HUD (kembali ke beranda), teks di atas langit dalam kolom 480 px, judul bagian `text-xl`, tautan bergaris bawah. Data berulang (daftar level per bab) di atas `Card`; teks biasa tidak dibungkus kartu |
+| `ReadPageFrame` | /tentang, /privasi | Halaman baca: HUD (kembali ke beranda), teks di atas langit dalam kolom `max-w-read`, judul bagian `text-xl`, tautan bergaris bawah. Data berulang (daftar level per bab) di atas `Card`; teks biasa tidak dibungkus kartu |
 
 ## 8. Gerak
 

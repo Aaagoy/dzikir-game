@@ -10,11 +10,11 @@ import { Character } from "@/components/game/character";
 import { Counter } from "@/components/game/counter";
 import { DzikirDisplay } from "@/components/game/dzikir-display";
 import { FinishMarker } from "@/components/game/finish-marker";
+import { FirstLoadNotice } from "@/components/game/first-load-notice";
 import { FunfactCard } from "@/components/game/funfact-card";
 import { HUD } from "@/components/game/hud";
 import { LevelMap } from "@/components/game/level-map";
 import { MicIndicator } from "@/components/game/mic-indicator";
-import { ModelDownloadDialog } from "@/components/game/model-download-dialog";
 import { ProgressTrack } from "@/components/game/progress-track";
 import { SkyDecor } from "@/components/game/sky-decor";
 import { ThemePicker } from "@/components/game/theme-picker";
@@ -45,7 +45,6 @@ export default function ComponentShowcase() {
   const lv5 = level(5);
   const [done, setDone] = useState(12);
   const [segDone, setSegDone] = useState(3);
-  const [dialog, setDialog] = useState(false);
   const [rms, setRms] = useState(0.08);
   const total = lv1.steps[0].repeat;
 
@@ -157,9 +156,9 @@ export default function ComponentShowcase() {
         <TrialGate variant="locked" />
       </Section>
 
-      <Section title="ModelDownloadDialog">
-        <Button variant="secondary" onClick={() => setDialog(true)}>Buka dialog</Button>
-        <ModelDownloadDialog open={dialog} sizeMb={69} onConfirm={() => setDialog(false)} onCancel={() => setDialog(false)} />
+      <Section title="FirstLoadNotice">
+        <FirstLoadNotice />
+        <FirstLoadNotice progress={{ loaded: 42, total: 100 }} />
       </Section>
 
       <Section title="LevelMap: tamu selesai Lv 1-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Download, Ear, LoaderCircle, MicOff, Mic, Pause } from "lucide-react";
+import { CircleAlert, Ear, LoaderCircle, MicOff, Mic, Pause } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import type { MicState } from "@/lib/speech/engine-client";
 
@@ -9,7 +9,7 @@ const RMS_FULL = 0.2;
 
 const LABELS: Record<MicState, string> = {
   idle: "Siap",
-  downloading: "Mengunduh model…",
+  downloading: "Memuat pengenal suara…",
   "loading-model": "Menyiapkan pengenal suara…",
   listening: "Mendengarkan…",
   paused: "Dijeda",
@@ -30,7 +30,6 @@ function StateIcon({ state }: { state: MicState }) {
   const cls = "size-5 shrink-0";
   switch (state) {
     case "downloading":
-      return <Download aria-hidden="true" className={cls} />;
     case "loading-model":
       return <LoaderCircle aria-hidden="true" className={`${cls} motion-safe:animate-spin`} />;
     case "listening":

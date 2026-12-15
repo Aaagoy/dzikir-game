@@ -665,7 +665,8 @@ Ini bagian paling berisiko, jadi **langkah pertama implementasi adalah spike pen
   `onnxruntime-web` (dan `onnxruntime-node`) dikunci persis di `package.json`; menaikkan versinya berarti mengganti
   path atau strategi cache `/ort/`.
 - Di klien, `model-cache.ts` menyimpan model di Cache Storage (`tilawa-model-v1`) dan mengunduhnya dengan progress
-  (stream reader). Setelah model baru tersimpan, entri lain di cache itu dihapus supaya tidak ada dua model ±66 MB. Sebelum mengunduh, tampilkan ukuran dan peringatan kuota.
+  (stream reader). Setelah model baru tersimpan, entri lain di cache itu dihapus supaya tidak ada dua model ±66 MB. Unduhan pertama dimulai langsung saat Mulai ditekan, tanpa menampilkan ukuran; layar main
+  menampilkan catatan sabar (`FirstLoadNotice`) sampai pengenal suara mendengarkan.
 - **Tempat menyajikan model (diputuskan saat spike).** Setiap perangkat baru mengunduh 66 MB, sedangkan bandwidth
   Vercel Hobby terbatas (sekitar 100 GB/bulan, cek angka terbaru), atau kira-kira 1.500 pemain baru per bulan. Karena
   itu, model **tidak disajikan dari Vercel di produksi**. Urutan pilihan, semuanya tanpa kartu kredit:
@@ -735,7 +736,8 @@ Logika baru ditulis dengan TDD: tes dulu, lalu implementasi.
 
 1. Akurasi menghitung pengulangan cepat tanpa jeda (§7.2). Mitigasinya spike dulu.
 2. Penyajian model 66 MB di Vercel (§7.3).
-3. Unduhan 66 MB sebelum level 1 bisa membuat tamu batal main. Mitigasinya progress bar, peringatan, dan unduhan yang
-   bisa dilanjutkan dari cache.
+3. Unduhan 66 MB sebelum level 1 bisa membuat tamu batal main. Mitigasinya catatan sabar dengan garis progres dan
+   cache, sehingga hanya kali pertama yang lama. Ukurannya sengaja tidak ditampilkan (keputusan pemilik), jadi pemain
+   dengan kuota data terbatas tidak diberi tahu sebelumnya.
 4. Batas baca/tulis Spark (50 ribu baca, 20 ribu tulis per hari). Halaman leaderboard dibaca dengan `limit 50` dan
    di-cache sebentar di klien.

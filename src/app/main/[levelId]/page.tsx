@@ -36,7 +36,7 @@ async function LevelPlay({ params }: { params: PageProps<"/main/[levelId]">["par
 
 function PlayFallback() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col items-center justify-center px-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col items-center justify-center px-4">
       <p role="status" className="text-base text-ink-muted">
         Memuat level…
       </p>

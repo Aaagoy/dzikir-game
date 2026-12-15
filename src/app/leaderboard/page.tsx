@@ -7,10 +7,9 @@ export const metadata: Metadata = { title: "Leaderboard | Jariyah" };
 
 export default function LeaderboardPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <HUD title="Leaderboard" backHref="/main" />
-      <SiteNav current="leaderboard" />
-      <div className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-app flex-col">
+      <HUD title="Leaderboard" backHref="/main" nav={<SiteNav current="leaderboard" />} />
+      <div className="mx-auto flex w-full max-w-read flex-1 flex-col gap-4 px-4 pt-2 pb-10 lg:pt-4">
         <p className="px-1 text-sm leading-relaxed text-ink">
           Diurutkan dari streak terpanjang, yaitu hari berturut-turut berdzikir. Kalau streak sama, yang total
           bacaannya lebih banyak ada di atas, lalu yang lebih dulu mencapai streak itu.

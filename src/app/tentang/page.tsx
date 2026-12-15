@@ -19,8 +19,8 @@ export default function AboutPage() {
   return (
     <ReadPageFrame title="Tentang" nav={<SiteNav current="about" />}>
       <p className="text-lg leading-relaxed">
-        Jariyah adalah game dzikir gratis untuk siapa saja. Kamu membaca dzikir dengan suara, HP-mu mengenali setiap
-        bacaan, dan pesawatmu maju sampai finis. Setelah itu kamu membaca faedah dzikir itu beserta rujukannya. Tanpa
+        Jariyah adalah game dzikir gratis untuk siapa saja. Kamu membaca dzikir dengan suara, perangkatmu (HP, laptop, atau
+        komputer) mengenali setiap bacaan, dan pesawatmu maju sampai finis. Setelah itu kamu membaca faedah dzikir itu beserta rujukannya. Tanpa
         iklan dan tanpa fitur berbayar.
       </p>
 
@@ -28,8 +28,8 @@ export default function AboutPage() {
         <ReadSteps>
           <li>Buka peta level dan pilih level yang sudah terbuka. Level terbuka berurutan, satu per satu.</li>
           <li>
-            Tekan <strong>Mulai</strong>. Pada kali pertama, pengenal suara (sekitar 66 MB) diunduh sekali, lalu browser
-            meminta izin memakai mikrofon.
+            Tekan <strong>Mulai</strong>. Pada kali pertama, pengenal suara perlu dimuat dulu dan butuh waktu agak lama.
+            Setelah itu browser meminta izin memakai mikrofon.
           </li>
           <li>Baca dzikir yang tampil dengan jelas. Setiap bacaan yang dikenali menambah hitungan dan memajukan pesawat.</li>
           <li>Kamu bisa jeda kapan saja. Level yang belum selesai tidak disimpan.</li>
@@ -88,7 +88,7 @@ export default function AboutPage() {
 
       <ReadSection id="pengenal-suara" title="Pengenal suara di perangkatmu">
         <p>
-          Bacaanmu dikenali sepenuhnya di browser HP-mu. Suara dari mikrofon diolah di memori oleh model pengenal suara,
+          Bacaanmu dikenali sepenuhnya di browser perangkatmu. Suara dari mikrofon diolah di memori oleh model pengenal suara,
           yang diunduh sekali saat pertama kali menekan Mulai lalu disimpan di cache browser.
         </p>
         <ReadList>
@@ -111,7 +111,7 @@ export default function AboutPage() {
         <p>
           Server mencatat kapan level dimulai dan menolak hasil yang selesai terlalu cepat untuk dibaca dengan wajar. Batas
           tiga level untuk tamu, urutan level, jeda tujuh hari untuk ganti nickname dan foto, serta streak juga diputuskan
-          server dengan jam server (WIB), bukan jam HP.
+          server dengan jam server (WIB), bukan jam perangkatmu.
         </p>
         <p>
           Meski begitu, kecurangan tetap mungkin, misalnya aplikasi tiruan yang menunggu cukup lama sebelum melapor selesai.

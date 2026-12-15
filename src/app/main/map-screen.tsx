@@ -40,10 +40,9 @@ export function MapScreen() {
   const atRisk = player && today ? streakAtRisk(player.streak, today) : false;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <HUD title="Peta level" backHref="/" streak={streak} />
-      <SiteNav current="map" />
-      <div className="flex flex-1 flex-col gap-5 px-4 pt-2 pb-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-app flex-col">
+      <HUD title="Peta level" backHref="/" streak={streak} nav={<SiteNav current="map" />} />
+      <div className="flex flex-1 flex-col gap-5 px-4 pt-2 pb-10 lg:px-6 lg:pt-4">
         {flash && (
           <Toast kind={flash.kind} onClose={dismissFlash}>
             {flash.message}
@@ -85,8 +84,8 @@ function CompleteProfileCard() {
 
 function MapSkeleton() {
   return (
-    <div className="flex flex-col gap-5">
-      <p role="status" className="px-2 text-sm font-semibold text-ink-muted">
+    <div className="grid gap-5 md:grid-cols-2 md:items-start">
+      <p role="status" className="px-2 text-sm font-semibold text-ink-muted md:col-span-2">
         Memuat peta level…
       </p>
       {[7, 5].map((rows) => (

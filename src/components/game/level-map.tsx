@@ -14,9 +14,10 @@ export function LevelMap({ player, onOpenFunfact }: LevelMapProps) {
     levels: LEVELS.filter((l) => l.chapter === chapter),
   }));
   return (
-    <div className="flex flex-col gap-5">
+    // Two newspaper columns from `md`: chapters flow down, then across (Bab 1–2, then 3–4), with no gap under a short one.
+    <div className="flex flex-col gap-5 md:block md:columns-2 md:gap-5">
       {chapters.map(({ chapter, levels }) => (
-        <section key={chapter} aria-labelledby={`bab-${chapter}`}>
+        <section key={chapter} aria-labelledby={`bab-${chapter}`} className="md:mb-5 md:break-inside-avoid">
           <Card className="flex flex-col gap-2 p-3">
             <h2 id={`bab-${chapter}`} className="px-2 pt-1 text-base font-bold theme-arcade:font-pixel theme-arcade:text-sm">
               {`Bab ${chapter} · ${CHAPTERS[chapter]}`}

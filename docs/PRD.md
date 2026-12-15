@@ -38,7 +38,9 @@ dalam huruf latin beserta artinya.
 1. Pemain membuka peta level. Level terbuka berurutan: level N terbuka setelah level N−1 selesai.
 2. Di layar level tampil lafal Arab (besar), latin, arti, target bacaan, dan karakter di ujung kiri lintasan.
 3. Pemain menekan **Mulai**. Browser meminta izin mikrofon (sekali saja). Kalau model suara belum ada di cache,
-   model diunduh dulu dengan progress bar (±66 MB, ada peringatan untuk kuota data).
+   level langsung dimulai dan model dimuat dulu. Selama itu tampil catatan "Mohon bersabar" (pertama kali main butuh
+   waktu agak lama, berikutnya lebih cepat) dengan garis progres. Ukuran unduhan tidak ditampilkan dan tidak ada
+   dialog konfirmasi (keputusan pemilik, 15 Desember 2026).
 4. Setiap bacaan yang dikenali menambah hitungan, dan karakter maju satu langkah. Umpan baliknya visual dan getar
    singkat (kalau HP mendukung). **Tidak ada efek suara selama mic menyala**, supaya tidak ikut terdengar oleh pengenal suara.
    Efek suara hanya diputar saat finis, setelah mic mati, dan bisa dimatikan. Suaranya dua nada lembut (sekitar 600 ms)

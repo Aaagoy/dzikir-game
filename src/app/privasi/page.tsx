@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <ReadPageFrame title="Privasi">
       <p className="text-lg leading-relaxed">
-        Suaramu tidak pernah keluar dari HP-mu. Halaman ini menjelaskan data apa saja yang disimpan Jariyah, di mana, siapa
+        Suaramu tidak pernah keluar dari perangkatmu. Halaman ini menjelaskan data apa saja yang disimpan Jariyah, di mana, siapa
         yang bisa melihatnya, dan cara menghapusnya.
       </p>
 
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
             <Code>jariyah:sound</Code>: saklar Suara finis, nyala atau mati.
           </li>
           <li>Sesi login Firebase Authentication, supaya kamu tetap masuk, juga sebagai tamu.</li>
-          <li>Model pengenal suara (sekitar 66 MB) di cache browser, supaya tidak diunduh ulang.</li>
+          <li>Model pengenal suara di cache browser, supaya tidak perlu dimuat ulang.</li>
           <li>Pesan sekali tampil setelah masuk atau hapus akun. Pesan ini hilang saat tab ditutup.</li>
         </ReadList>
         <p>

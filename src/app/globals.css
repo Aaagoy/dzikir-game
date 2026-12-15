@@ -177,6 +177,16 @@ dialog::backdrop {
 @custom-variant theme-arcade (&:where([data-theme="arcade"], [data-theme="arcade"] *));
 @custom-variant theme-arcade-day (&:where([data-theme="arcade"][data-variant="day"], [data-theme="arcade"][data-variant="day"] *));
 
+/*
+ * Page widths (DESIGN-SYSTEM §6a): phone column for forms and the controls, a reading measure (~70ch of body text after
+ * padding) for prose, the leaderboard and the play screen, and the app width that the header and the map use on a laptop.
+ */
+@theme {
+  --container-phone: 30rem;
+  --container-read: 42rem;
+  --container-app: 72rem;
+}
+
 /* "Current" level node on the map: a slow, small breath (DESIGN-SYSTEM §7). Used with motion-safe: only. */
 @theme {
   --animate-breathe: breathe 2.4s ease-in-out infinite;
