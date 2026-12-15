@@ -152,7 +152,8 @@ Kalau masih dalam masa tunggu, tombolnya mati dan muncul keterangan "Bisa digant
   model Tilawa (NPL-1.2), dan batas pemeriksaan kecurangan (ARCHITECTURE §9). Punya navigasi ringkas.
 - **Privasi** (`/privasi`): data apa yang disimpan di server (lihat ARCHITECTURE §5), apa yang tidak (suara, transkrip,
   skor, lokasi; IP tidak disimpan; tanpa analitik), apa yang disimpan di browser (tema, suara finis, sesi login, model), dan cara
-  menghapus akun.
+  menghapus akun. Ditulis seperti kebijakan privasi aplikasi pada umumnya: tidak menyebut nama teknologi, penyedia
+  layanan, atau kunci penyimpanan (keputusan pemilik, 15 Desember 2026). Lokasi data cukup "Indonesia dan Singapura".
 
 ## 5. Isi level
 

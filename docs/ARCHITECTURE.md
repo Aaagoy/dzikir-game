@@ -79,7 +79,7 @@ src/
     lengkapi-profil/page.tsx        Pemain terdaftar tanpa nickname memilih nickname
     tentang/page.tsx                Statis: cara bermain, 20 level per bab (judul + funfact.references dari levels.ts),
                                     sumber (ChatHPT), pengenal suara di perangkat, lisensi NPL-1.2, batas anti-curang (§9)
-    privasi/page.tsx                Statis: yang disimpan di server (§5) dan di browser, yang tidak disimpan, hapus akun
+    privasi/page.tsx                Statis: kebijakan privasi tanpa nama teknologi (data, yang tampil, lokasi, perangkat, hapus akun)
     api/
       runs/route.ts                         POST  mulai level
       runs/[runId]/complete/route.ts        POST  selesaikan level
@@ -259,8 +259,9 @@ di versi ini.
 
 Di browser (bukan Firestore): `localStorage["jariyah:theme"]` (§8), `localStorage["jariyah:sound"]` (saklar suara finis,
 `"on" | "off"`, default `"on"`, tidak ikut akun), `sessionStorage["jariyah:account-flash"]` (pesan sekali tampil), sesi
-Firebase Auth, dan model di Cache Storage `tilawa-model-v1` (§7.3). Halaman `/privasi` menjelaskan semua ini; kalau
-data yang disimpan berubah, halaman itu ikut diubah.
+Firebase Auth, dan model di Cache Storage `tilawa-model-v1` (§7.3). Halaman `/privasi` menjelaskan semua ini dengan
+bahasa umum, tanpa nama teknologi, penyedia, atau kunci penyimpanan; kalau data yang disimpan berubah, halaman itu ikut
+diubah.
 
 ### 5.3 Index
 
