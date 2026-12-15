@@ -63,21 +63,23 @@ src/
     main/map-screen.tsx             Client: HUD + streak, LevelMap, pesan streak hampir putus, funfact dalam <dialog>
     main/[levelId]/page.tsx         Layar main: generateStaticParams 1–20, id lain notFound(); params dibaca di <Suspense>
     main/[levelId]/play-screen.tsx  Client: useReducer(playReducer) + satu RecognizerClient; fase reducer -> start/stop
-                                    pengenal suara dan POST /api/runs, /api/runs/{runId}/complete
+                                    pengenal suara dan POST /api/runs, /api/runs/{runId}/complete; fase done -> suara
+                                    finis (setelah client.stop), saklar "Suara finis" di bawah kartu funfact
     leaderboard/page.tsx            Leaderboard: HUD + SiteNav + keterangan urutan (merender leaderboard-screen.tsx)
     leaderboard/leaderboard-screen.tsx  Client: 50 teratas (displayLeaderboard, useWibToday), baris "Posisi kamu" dari
                                     GET /api/leaderboard/me, ajakan daftar untuk tamu, catatan untuk yang tersembunyi
                                     atau belum punya nickname
     profil/page.tsx                 Profil (merender profil/profile-screen.tsx); tamu diarahkan ke /daftar
     profil/profile-screen.tsx       Client: foto, nickname (CooldownButton), statistik, sembunyi dari leaderboard, tema,
-                                    password (hanya provider password), keluar, hapus akun dalam <dialog> (ketik HAPUS)
-    masuk/page.tsx                  Masuk (juga dipakai untuk merge)
+                                    suara finis (profil/sound-section.tsx), password (hanya provider password), keluar,
+                                    hapus akun dalam <dialog> (ketik HAPUS)
     daftar/page.tsx                 Daftar (upgrade tamu: nickname + email/password atau Google)
     masuk/page.tsx                  Masuk (email/password atau Google; progres tamu digabung)
     lupa-password/page.tsx          Kirim email reset password (pesan netral)
     lengkapi-profil/page.tsx        Pemain terdaftar tanpa nickname memilih nickname
-    tentang/page.tsx                Tentang & sumber dalil
-    privasi/page.tsx
+    tentang/page.tsx                Statis: cara bermain, 20 level per bab (judul + funfact.references dari levels.ts),
+                                    sumber (ChatHPT), pengenal suara di perangkat, lisensi NPL-1.2, batas anti-curang (§9)
+    privasi/page.tsx                Statis: yang disimpan di server (§5) dan di browser, yang tidak disimpan, hapus akun
     api/
       runs/route.ts                         POST  mulai level
       runs/[runId]/complete/route.ts        POST  selesaikan level
@@ -132,6 +134,9 @@ src/
     time/wib.ts                     Tanggal WIB dari Date server
     time/use-wib-today.ts           useWibToday(): tanggal WIB perangkat untuk tampilan, dibaca ulang tiap 60 detik
     time/use-now-minute.ts          useNowMinute(): jam perangkat (dibulatkan ke menit) untuk tampilan jeda 7 hari
+    sound/finish-chime.ts           Suara finis: playFinishChime() dua nada OscillatorNode (±600 ms, gain ≤ 0,15, tanpa
+                                    file audio), prepareFinishChime() membuat AudioContext di dalam klik Mulai,
+                                    releaseFinishChime(), useFinishSound() + localStorage["jariyah:sound"] ("on"|"off")
     speech/recorder.ts              getUserMedia + AudioWorklet
     speech/engine-client.ts         Pembungkus komunikasi dengan worker
     speech/model-cache.ts           Unduh + simpan model di Cache Storage
@@ -143,7 +148,7 @@ src/
     theme/use-account-theme.ts      useApplyAccountTheme(player) dan useSaveAccountTheme(): tema ikut akun (§8)
   workers/
     recognizer.worker.ts            ORT + Tilawa, penghitung bacaan
-  components/                       Komponen UI (lihat DESIGN-SYSTEM §5)
+  components/                       Komponen UI (lihat DESIGN-SYSTEM §7); game/read-page.tsx = kerangka /tentang, /privasi
 public/
   audio-worklet/capture.js          AudioWorkletProcessor
   models/                           (gitignore) diunduh scripts/download-model.mjs
@@ -157,6 +162,7 @@ firebase.json                       Konfigurasi emulator & deploy rules
 vercel.json                         Jadwal cron
 .env.example
 AGENTS.md, CLAUDE.md
+docs/catatan/daftar-cek-rilis.md    Langkah pemilik sampai rilis (Firebase, model, Vercel, uji HP asli)
 ```
 
 ## 4. Isi level (`src/content/levels.ts`)
@@ -243,6 +249,11 @@ Aturan:
 
 Audio, potongan audio, fitur audio, transkrip, skor pengenalan, IP, lokasi. Analitik pihak ketiga juga tidak dipasang
 di versi ini.
+
+Di browser (bukan Firestore): `localStorage["jariyah:theme"]` (§8), `localStorage["jariyah:sound"]` (saklar suara finis,
+`"on" | "off"`, default `"on"`, tidak ikut akun), `sessionStorage["jariyah:account-flash"]` (pesan sekali tampil), sesi
+Firebase Auth, dan model di Cache Storage `tilawa-model-v1` (§7.3). Halaman `/privasi` menjelaskan semua ini; kalau
+data yang disimpan berubah, halaman itu ikut diubah.
 
 ### 5.3 Index
 

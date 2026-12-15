@@ -35,6 +35,12 @@ const fake = vi.hoisted(() => {
     apiPost: vi.fn(),
     isModelCached: vi.fn(async () => true),
     push: vi.fn(),
+    // Every call to the recognizer and the chime, in order, to check the chime comes after the mic is off.
+    order: [] as string[],
+    sound: { enabled: true, setEnabled: vi.fn() },
+    playFinishChime: vi.fn(() => true),
+    prepareFinishChime: vi.fn(),
+    releaseFinishChime: vi.fn(),
     auth: { uid: "guest-1", isGuest: true, ready: true, getIdToken: async () => "token-1" } as Record<string, unknown>,
   };
 });
@@ -65,6 +71,12 @@ vi.mock("@/lib/firebase/use-player", () => ({
 }));
 vi.mock("@/lib/theme/theme-provider", () => ({
   useTheme: () => ({ pref: "auto", resolved: { theme: "fajar", variant: "day" }, setPref: () => {} }),
+}));
+vi.mock("@/lib/sound/finish-chime", () => ({
+  useFinishSound: () => fake.sound,
+  playFinishChime: fake.playFinishChime,
+  prepareFinishChime: fake.prepareFinishChime,
+  releaseFinishChime: fake.releaseFinishChime,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: fake.push }) }));
 // No finish delay in tests: the reduced-motion path completes at once.
@@ -133,6 +145,16 @@ beforeEach(() => {
   fake.isModelCached.mockReset();
   fake.isModelCached.mockResolvedValue(true);
   fake.push.mockClear();
+  fake.order.length = 0;
+  fake.sound = { enabled: true, setEnabled: vi.fn() };
+  fake.client.stop.mockImplementation(() => void fake.order.push("stop"));
+  fake.playFinishChime.mockReset();
+  fake.playFinishChime.mockImplementation(() => {
+    fake.order.push(`chime:${fake.client.state}`);
+    return true;
+  });
+  fake.prepareFinishChime.mockClear();
+  fake.releaseFinishChime.mockClear();
   fake.auth = {
     uid: "guest-1",
     isGuest: true,
@@ -216,6 +238,53 @@ describe("PlayScreen", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Level berikutnya/ })).toBeTruthy();
     expect(screen.queryByText(/Tiga level percobaan/)).toBeNull();
+  });
+
+  it("chime plays after stop, only on done", async () => {
+    let answer!: (r: ApiResult<unknown>) => void;
+    fake.apiPost.mockImplementation(async (path: string) => {
+      if (path === "/api/runs") return { ok: true, data: { runId: RUN_ID } };
+      return new Promise<ApiResult<unknown>>((resolve) => (answer = resolve));
+    });
+    await startLevel(1);
+    // Mulai is the gesture: the audio context is made then, so autoplay rules allow the chime later.
+    expect(fake.prepareFinishChime).toHaveBeenCalled();
+    emit("listening", { type: "hit", stepId: "lv1-tasbih", count: 33 });
+    expect(fake.playFinishChime).not.toHaveBeenCalled();
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await waitFor(() => expect(fake.client.stop).toHaveBeenCalled());
+    // Finishing (mic off, result still being saved): no chime yet.
+    expect(fake.playFinishChime).not.toHaveBeenCalled();
+    await act(async () => answer(COMPLETE_OK));
+    await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" });
+    expect(fake.playFinishChime).toHaveBeenCalledTimes(1);
+    expect(fake.order).toEqual(["stop", "chime:idle"]);
+  });
+
+  it("plays no chime when the result fails, or when the sound is off", async () => {
+    routeApi({ complete: [{ ok: false, error: { code: "TOO_FAST", message: "" } }] });
+    await startLevel(1);
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await screen.findByText("Bacaanmu terlalu cepat untuk dihitung. Coba ulangi dengan tenang.");
+    expect(fake.playFinishChime).not.toHaveBeenCalled();
+    cleanup();
+
+    fake.sound = { enabled: false, setEnabled: vi.fn() };
+    routeApi({});
+    await startLevel(1);
+    expect(fake.prepareFinishChime).toHaveBeenCalledTimes(1); // only from the first render above
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    await screen.findByRole("heading", { level: 2, name: "Lv 1 · Subhanallah" });
+    expect(fake.playFinishChime).not.toHaveBeenCalled();
+  });
+
+  it("offers the 'Suara finis' switch on the finish screen", async () => {
+    const user = await startLevel(1);
+    emit("listening", { type: "step-done", stepId: "lv1-tasbih" });
+    const toggle = await screen.findByRole("switch", { name: "Suara finis" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await user.click(toggle);
+    expect(fake.sound.setEnabled).toHaveBeenCalledWith(false);
   });
 
   it("goes to the next level from the funfact card", async () => {

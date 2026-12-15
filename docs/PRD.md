@@ -41,7 +41,9 @@ dalam huruf latin beserta artinya.
    model diunduh dulu dengan progress bar (±66 MB, ada peringatan untuk kuota data).
 4. Setiap bacaan yang dikenali menambah hitungan, dan karakter maju satu langkah. Umpan baliknya visual dan getar
    singkat (kalau HP mendukung). **Tidak ada efek suara selama mic menyala**, supaya tidak ikut terdengar oleh pengenal suara.
-   Efek suara hanya diputar saat finis, setelah mic mati, dan bisa dimatikan.
+   Efek suara hanya diputar saat finis, setelah mic mati, dan bisa dimatikan. Suaranya dua nada lembut (sekitar 600 ms)
+   yang dibuat langsung oleh browser dengan Web Audio, tanpa file audio. Saklar "Suara finis" ada di layar selesai dan
+   di profil, tersimpan di browser saja (default nyala).
 5. Level yang terdiri dari beberapa bagian (misalnya Lv 3: Allahu akbar 33x lalu tahlil 1x) menampilkan bagian
    yang sedang aktif, dan bagian berikutnya baru terbuka setelah bagian sekarang selesai.
 6. Level bacaan panjang yang dibaca sekali (Ayat Kursi, al-Mu'awwidzat, sayyidul istighfar, dan doa) dipecah per
@@ -106,7 +108,8 @@ dalam huruf latin beserta artinya.
 - Tamu melihat ajakan "Daftar supaya bisa masuk leaderboard". Pemain yang menyembunyikan diri atau belum punya
   nickname melihat catatan netral tentang alasannya, beserta tautan ke profil atau ke "Pilih nickname".
 - Hasil baca leaderboard disimpan di memori 60 detik supaya hemat kuota baca Spark.
-- Navigasi ringkas (Peta, Leaderboard, Profil atau Daftar untuk tamu, Tentang) ada di peta, leaderboard, dan profil.
+- Navigasi ringkas (Peta, Leaderboard, Profil atau Daftar untuk tamu, Tentang) ada di peta, leaderboard, profil, dan
+  Tentang.
 
 ### 4.7 Profil
 
@@ -117,6 +120,7 @@ dalam huruf latin beserta artinya.
 | Ganti password | Hanya untuk akun email. Wajib memasukkan password lama dulu. Tidak dibatasi. |
 | Sembunyikan dari leaderboard | Saklar, bisa diubah kapan saja |
 | Tema | Lihat 4.8 |
+| Suara finis | Saklar, sama dengan di layar selesai. Tersimpan di browser saja (lihat 4.1) |
 | Hapus akun | Wajib mengetik "HAPUS" dan masuk ulang dulu. Semua data (profil, progres, nickname, leaderboard) dihapus permanen. Diperlukan untuk memenuhi UU PDP. |
 
 Foto profil hanya tampil di halaman profil milik pemain sendiri, tidak di leaderboard.
@@ -139,9 +143,12 @@ Kalau masih dalam masa tunggu, tombolnya mati dan muncul keterangan "Bisa digant
 
 - **Beranda**: penjelasan singkat, tombol "Main sekarang" (langsung jadi tamu), dan janji privasi
   ("Suaramu tidak pernah keluar dari HP-mu"). Kaki halaman menautkan Tentang dan Privasi.
-- **Tentang & Sumber**: daftar 20 level beserta dalilnya, penjelasan ChatHPT dan Majelis Tarjih sebagai rujukan,
-  lisensi model Tilawa (NPL-1.2), dan cara kerja pengenalan suara.
-- **Privasi**: data apa yang disimpan (lihat ARCHITECTURE §5) dan apa yang tidak (suara, transkrip).
+- **Tentang** (`/tentang`): cara bermain, daftar 20 level per bab beserta rujukannya (judul dan rujukan dari
+  `levels.ts`), penjelasan ChatHPT dan Majelis Tarjih sebagai sumber, cara kerja pengenalan suara di perangkat, lisensi
+  model Tilawa (NPL-1.2), dan batas pemeriksaan kecurangan (ARCHITECTURE §9). Punya navigasi ringkas.
+- **Privasi** (`/privasi`): data apa yang disimpan di server (lihat ARCHITECTURE §5), apa yang tidak (suara, transkrip,
+  skor, IP, lokasi; tanpa analitik), apa yang disimpan di browser (tema, suara finis, sesi login, model), dan cara
+  menghapus akun.
 
 ## 5. Isi level
 

@@ -20,7 +20,8 @@ import { DeleteAccountDialog } from "./delete-account-dialog";
 import { NicknameSection } from "./nickname-section";
 import { PasswordSection } from "./password-section";
 import { PhotoSection } from "./photo-section";
-import { Divider, SectionError, SectionHeading } from "./profile-parts";
+import { Divider, SectionError, SectionHeading, SWITCH_INPUT } from "./profile-parts";
+import { SoundSection } from "./sound-section";
 import { useProfilePost } from "./use-profile-post";
 
 export const DELETED_MESSAGE = "Akunmu sudah dihapus.";
@@ -30,7 +31,8 @@ const SIGN_OUT_FAILED = "Tidak bisa keluar. Periksa koneksi, lalu coba lagi.";
 type Leaving = "sign-out" | "delete" | null;
 
 /**
- * /profil (PRD §4.7): photo, nickname, stats, leaderboard visibility, theme, password, sign-out, and account deletion.
+ * /profil (PRD §4.7): photo, nickname, stats, leaderboard visibility, theme, finish sound, password, sign-out, and
+ * account deletion.
  * A guest has no profile and is sent to /daftar (replace, so Back does not return here).
  */
 export function ProfileScreen() {
@@ -176,6 +178,11 @@ function ProfileContent({
         <ThemePicker />
       </section>
 
+      <Card className="flex flex-col gap-4">
+        <SectionHeading>Suara</SectionHeading>
+        <SoundSection />
+      </Card>
+
       {usesPassword && (
         <Card>
           <PasswordSection />
@@ -294,7 +301,7 @@ function HideFromLeaderboard({ hidden }: { hidden: boolean }) {
           aria-busy={saving || undefined}
           checked={shown}
           onChange={toggle}
-          className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-control border-(length:--border-width) border-ink-muted bg-surface transition-colors duration-150 before:absolute before:top-1/2 before:left-0.5 before:size-5 before:-translate-y-1/2 before:rounded-control before:bg-ink-muted before:transition-transform before:duration-150 before:ease-out checked:border-accent checked:bg-accent checked:before:translate-x-5 checked:before:bg-on-accent motion-reduce:transition-none motion-reduce:before:transition-none theme-arcade:checked:border-surface-border"
+          className={SWITCH_INPUT}
         />
       </label>
       {error && <SectionError>{error}</SectionError>}

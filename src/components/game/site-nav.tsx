@@ -4,7 +4,7 @@ import { Info, ListOrdered, MapIcon, UserPlus, UserRound, type LucideIcon } from
 import Link from "next/link";
 import { useAuth } from "@/lib/firebase/auth-provider";
 
-export type SiteNavPage = "map" | "leaderboard" | "profile";
+export type SiteNavPage = "map" | "leaderboard" | "profile" | "about";
 
 type Item = { key: string; href: string; label: string; Icon: LucideIcon; page?: SiteNavPage };
 
@@ -30,7 +30,7 @@ export function SiteNav({ current }: { current: SiteNavPage }) {
     { key: "map", href: "/main", label: "Peta", Icon: MapIcon, page: "map" },
     { key: "leaderboard", href: "/leaderboard", label: "Leaderboard", Icon: ListOrdered, page: "leaderboard" },
     account,
-    { key: "about", href: "/tentang", label: "Tentang", Icon: Info },
+    { key: "about", href: "/tentang", label: "Tentang", Icon: Info, page: "about" },
   ];
 
   return (

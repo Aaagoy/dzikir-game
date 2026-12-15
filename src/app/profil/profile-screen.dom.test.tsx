@@ -254,6 +254,21 @@ describe("ProfileScreen", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Tidak ada koneksi. Coba lagi.");
   });
 
+  it("the 'Suara finis' switch is saved in this browser only", async () => {
+    localStorage.removeItem("jariyah:sound");
+    const user = userEvent.setup();
+    render(<ProfileScreen />);
+    const toggle = screen.getByRole("switch", { name: "Suara finis" }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    await user.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(localStorage.getItem("jariyah:sound")).toBe("off");
+    await user.click(toggle);
+    expect(localStorage.getItem("jariyah:sound")).toBe("on");
+    expect(fake.apiPost).not.toHaveBeenCalled();
+    localStorage.removeItem("jariyah:sound");
+  });
+
   it("uploads a compressed photo after confirming, and removes it", async () => {
     fake.compressAvatar.mockResolvedValue({ ok: true, dataUrl: "data:image/webp;base64,UklGRg==" });
     fake.apiPost.mockResolvedValue({ ok: true, data: { nextChangeAt: new Date().toISOString() } });

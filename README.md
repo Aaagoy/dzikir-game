@@ -5,7 +5,8 @@ setelah target tercapai muncul faedah dzikir itu beserta dalilnya dari arsip Maj
 tanpa iklan, untuk siapa saja. Suara pemain tidak pernah keluar dari perangkatnya.
 
 Dokumen: [AGENTS.md](AGENTS.md) (mulai di sini), [docs/PRD.md](docs/PRD.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-[docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md), [docs/SETUP.md](docs/SETUP.md) (persiapan lengkap).
+[docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md), [docs/SETUP.md](docs/SETUP.md) (persiapan lengkap),
+[docs/catatan/daftar-cek-rilis.md](docs/catatan/daftar-cek-rilis.md) (langkah pemilik sampai rilis).
 
 ## Main di komputer sendiri (dengan emulator Firebase)
 
@@ -53,7 +54,12 @@ npm run test:emu    # tes rules dan API di emulator
 npm run build
 ```
 
+## Rilis
+
+Deploy ke Vercel dikerjakan pemilik. Ikuti [daftar cek rilis](docs/catatan/daftar-cek-rilis.md) dari atas: Firebase,
+mirror model di Hugging Face, env Vercel termasuk `CRON_SECRET`, Authorized domains, lalu uji di HP asli lewat HTTPS.
+
 ## Lisensi model
 
 Model pengenal suara Tilawa berlisensi NPL-1.2 (non-komersial). Situs ini harus tetap gratis, tanpa iklan dan fitur
-berbayar.
+berbayar. Keterangannya juga tampil di halaman `/tentang`.

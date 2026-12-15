@@ -51,4 +51,10 @@ describe("SiteNav", () => {
     expect(screen.getByRole("link", { name: "Leaderboard" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Peta" }).getAttribute("aria-current")).toBeNull();
   });
+
+  it("marks Tentang on the about page", () => {
+    fake.auth = { uid: "g", isGuest: true, ready: true };
+    render(<SiteNav current="about" />);
+    expect(screen.getByRole("link", { name: "Tentang" }).getAttribute("aria-current")).toBe("page");
+  });
 });

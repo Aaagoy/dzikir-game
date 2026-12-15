@@ -5,7 +5,8 @@ import { levelNodeStates } from "@/lib/game/level-nodes";
 import type { PlayerView } from "@/lib/game/player";
 import { LevelNode } from "./level-node";
 
-const CHAPTERS: Record<Level["chapter"], string> = {
+/** Chapter names (PRD §5), shared by the map and /tentang. */
+export const CHAPTERS: Record<Level["chapter"], string> = {
   1: "Setelah salat",
   2: "Pagi & petang",
   3: "Harian",

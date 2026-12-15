@@ -1,6 +1,10 @@
 import { CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
+/** A checkbox drawn as an on/off switch (use with `role="switch"`): accent when on, a muted outline when off. */
+export const SWITCH_INPUT =
+  "relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-control border-(length:--border-width) border-ink-muted bg-surface transition-colors duration-150 before:absolute before:top-1/2 before:left-0.5 before:size-5 before:-translate-y-1/2 before:rounded-control before:bg-ink-muted before:transition-transform before:duration-150 before:ease-out checked:border-accent checked:bg-accent checked:before:translate-x-5 checked:before:bg-on-accent motion-reduce:transition-none motion-reduce:before:transition-none theme-arcade:checked:border-surface-border";
+
 /** A card's heading. */
 export function SectionHeading({ id, children }: { id?: string; children: ReactNode }) {
   return (

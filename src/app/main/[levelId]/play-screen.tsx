@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,6 +41,7 @@ import { isModelCached } from "@/lib/speech/model-cache";
 import type { FromWorker } from "@/lib/speech/protocol";
 import { createRecorder } from "@/lib/speech/recorder";
 import { checkSupport, type UnsupportedReason } from "@/lib/speech/support";
+import { playFinishChime, prepareFinishChime, releaseFinishChime, useFinishSound } from "@/lib/sound/finish-chime";
 import { useWibToday } from "@/lib/time/use-wib-today";
 
 /** Download size shown before the first start (the int8 model is ~66 MB; rounded up for the prompt). */
@@ -107,7 +108,8 @@ function vibrate() {
 /**
  * The play screen of one level. The reducer (play-machine) owns the game state; this component turns its phase
  * changes into recognizer and API calls: playing -> client.start, a new step -> client.start(step, 0),
- * finishing -> client.stop then POST complete. Only "a reading was recognised" events reach it from the worker.
+ * finishing -> client.stop then POST complete, done -> the finish chime (mic already off). Only "a reading was
+ * recognised" events reach it from the worker.
  */
 export function PlayScreen({ levelId }: { levelId: number }) {
   const level = getLevel(levelId);
@@ -121,6 +123,7 @@ function PlayLevel({ level }: { level: Level }) {
   const { player } = usePlayer();
   useApplyAccountTheme(player);
   const reduceMotion = useReducedMotion();
+  const sound = useFinishSound();
   const [state, reactDispatch] = useReducer(playReducer, level, initialPlayState);
   const [mic, setMic] = useState<MicState>("idle");
   const [micStarting, setMicStarting] = useState(false);
@@ -132,7 +135,7 @@ function PlayLevel({ level }: { level: Level }) {
   const [preparing, setPreparing] = useState(false);
   const clientRef = useRef<RecognizerClient | null>(null);
   // Values for effects keyed on phase only.
-  const live = useRef({ done: state.done, reduceMotion });
+  const live = useRef({ done: state.done, reduceMotion, soundOn: sound.enabled });
   // The reducer state after every event dispatched so far, ahead of React's render. Every dispatch goes through the same
   // pure reducer in the same order, so it always equals the state React will render. Worker messages can arrive back to
   // back before a re-render, so "did this reading count?" is answered here, not from the last rendered state.
@@ -146,7 +149,7 @@ function PlayLevel({ level }: { level: Level }) {
   const generation = useRef(0);
 
   useLayoutEffect(() => {
-    live.current = { done: state.done, reduceMotion };
+    live.current = { done: state.done, reduceMotion, soundOn: sound.enabled };
   });
 
   const getClient = useCallback((): RecognizerClient => {
@@ -198,6 +201,7 @@ function PlayLevel({ level }: { level: Level }) {
       generation.current += 1;
       clientRef.current?.dispose();
       clientRef.current = null;
+      releaseFinishChime();
       dispatch({ type: "retry" });
       setAskDownload(false);
       setPreparing(false);
@@ -247,6 +251,20 @@ function PlayLevel({ level }: { level: Level }) {
     };
   }, [state.phase, state.runId, post, dispatch]);
 
+  // Done (the server recorded the run): the finish chime, once, only with the mic off and the sound switched on.
+  // The finishing effect already called client.stop(); this check makes sure no restart crept in meanwhile.
+  useEffect(() => {
+    if (state.phase !== "done" || !live.current.soundOn) return;
+    const c = clientRef.current;
+    if (c && (c.starting || MIC_RUNNING.includes(c.state))) return;
+    playFinishChime();
+  }, [state.phase]);
+
+  /** Inside a click: make the chime's audio context now, so autoplay rules let it play at the finish. */
+  const prepareSound = useCallback(() => {
+    if (live.current.soundOn) prepareFinishChime();
+  }, []);
+
   const beginRun = useCallback(async () => {
     const gen = generation.current;
     dispatch({ type: "start" });
@@ -256,6 +274,7 @@ function PlayLevel({ level }: { level: Level }) {
   }, [level.id, post, dispatch]);
 
   async function onStart() {
+    prepareSound(); // before any await: still inside the click
     const gen = generation.current;
     setPreparing(true);
     const cached = await isModelCached(MODEL_URL);
@@ -284,6 +303,7 @@ function PlayLevel({ level }: { level: Level }) {
   }
 
   function onRestart() {
+    prepareSound();
     dispatch({ type: "retry" });
     void beginRun();
   }
@@ -344,6 +364,8 @@ function PlayLevel({ level }: { level: Level }) {
           trialEnded={isGuest && level.id === TRIAL_MAX_LEVEL}
           onNext={() => router.push(`/main/${level.id + 1}`)}
           onRetry={() => dispatch({ type: "retry" })}
+          soundOn={sound.enabled}
+          onSoundChange={sound.setEnabled}
         />
       ) : (
         <>
@@ -433,12 +455,16 @@ function Finished({
   trialEnded,
   onNext,
   onRetry,
+  soundOn,
+  onSoundChange,
 }: {
   level: Level;
   result: CompleteResult;
   trialEnded: boolean;
   onNext(): void;
   onRetry(): void;
+  soundOn: boolean;
+  onSoundChange(on: boolean): void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const hasNext = result.nextLevelUnlocked && getLevel(level.id + 1) !== undefined;
@@ -451,7 +477,28 @@ function Finished({
     <div ref={ref} tabIndex={-1} className="flex flex-col gap-4 outline-none">
       <FunfactCard level={level} onNext={hasNext ? onNext : undefined} onRetry={onRetry} trialEnded={trialEnded} />
       {trialEnded && <TrialGate variant="after-level-3" />}
+      <SoundToggle on={soundOn} onChange={onSoundChange} />
     </div>
+  );
+}
+
+/** "Suara finis" as a small ghost switch under the funfact card (the same setting as on the profile). */
+function SoundToggle({ on, onChange }: { on: boolean; onChange(on: boolean): void }) {
+  const Icon = on ? Volume2 : VolumeX;
+  return (
+    <Button
+      variant="ghost"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="self-center px-3 text-sm"
+    >
+      <Icon aria-hidden="true" className="size-5" />
+      <span>Suara finis</span>
+      <span aria-hidden="true" className="font-normal text-ink-muted">
+        {on ? "Nyala" : "Mati"}
+      </span>
+    </Button>
   );
 }
 

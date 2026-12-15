@@ -1,7 +1,8 @@
 # Setup
 
 Langkah menyiapkan proyek dari nol sampai deploy. Bagian yang hanya bisa dilakukan pemilik (membuat akun, kunci
-rahasia, dan repo) ditandai **[pemilik]**.
+rahasia, dan repo) ditandai **[pemilik]**. Urutan langkah pemilik sampai rilis, beserta statusnya, ada di
+[docs/catatan/daftar-cek-rilis.md](catatan/daftar-cek-rilis.md).
 
 ## 0. Prasyarat
 
@@ -65,6 +66,9 @@ Script di `package.json`:
 
 ## 3. Firebase **[pemilik]**
 
+Status 15 Desember 2026: langkah 1–7 sudah dikerjakan untuk proyek `dzikir-game` (web app `jariyah-web`, Firestore
+`asia-southeast2`), dan rules serta index sudah di-deploy (§6). Yang tersisa ada di daftar cek rilis.
+
 1. Buka https://console.firebase.google.com, lalu buat proyek baru (Google Analytics tidak perlu). Paket tetap **Spark**.
 2. **Authentication → Sign-in method**: aktifkan **Anonymous**, **Email/Password**, dan **Google**.
 3. **Authentication → Settings**: aktifkan *Email enumeration protection*. Domain Vercel ditambahkan ke
@@ -105,6 +109,13 @@ NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true
 ```
 
 `FIREBASE_ADMIN_PRIVATE_KEY` disimpan dengan `\n` literal, lalu diubah kembali menjadi baris baru di `admin.ts`.
+
+Kalau `.env.local` berisi kredensial proyek asli, jangan isi `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` di file itu. Untuk
+bermain dengan emulator, set keempat variabel emulator di terminal saja (§6), supaya server lokal tidak pernah menulis
+ke proyek asli tanpa sengaja.
+
+Di Vercel, env yang wajib untuk **Production**: empat `NEXT_PUBLIC_FIREBASE_*`, tiga `FIREBASE_ADMIN_*`, `CRON_SECRET`,
+dan `NEXT_PUBLIC_MODEL_URL` (§5). Variabel emulator tidak pernah diisi di Vercel.
 
 ## 5. Model suara dan onnxruntime
 
@@ -170,6 +181,9 @@ Deploy rules dan index ke proyek asli **[pemilik]**: `firebase deploy --only fir
 4. Setelah deploy, tambahkan domain `*.vercel.app` (dan domain sendiri kalau ada) ke Firebase
    *Authentication → Settings → Authorized domains*.
 5. Cek: halaman terbuka, login tamu berjalan, model terunduh (langkah 5), dan level 1 bisa dimainkan dengan mic.
+6. Cek cron: setelah 00.05 WIB, *Vercel → project → Cron Jobs* menampilkan panggilan `/api/cron/reset-streaks` dengan
+   status 200.
+7. Lanjutkan dengan uji di HP asli dan langkah lain di [daftar cek rilis](catatan/daftar-cek-rilis.md).
 
 ## 8. Pemeriksaan rutin sebelum menyerahkan pekerjaan
 
