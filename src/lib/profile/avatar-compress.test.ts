@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AVATAR_MAX_BYTES, AVATAR_SIZE, compressAvatar, type CompressDeps } from "./avatar-compress";
+import { AVATAR_MAX_BYTES, AVATAR_SIZE, compressAvatar, decodeOptions, type CompressDeps } from "./avatar-compress";
 
 const KB = 1024;
 
@@ -101,5 +101,33 @@ describe("compressAvatar", () => {
       message: "Foto ini tidak bisa dibaca. Coba foto lain.",
     });
     expect(noBlob.close).toHaveBeenCalled();
+  });
+});
+
+describe("decodeOptions", () => {
+  it("always reads the EXIF orientation", () => {
+    expect(decodeOptions(null)).toEqual({ imageOrientation: "from-image" });
+    expect(decodeOptions({ width: 400, height: 300 })).toEqual({ imageOrientation: "from-image" });
+  });
+
+  it("shrinks a big photo at decode so its short side is 512 px, giving only the width (the browser keeps the aspect)", () => {
+    // 48 MP, 8000 x 6000: short side 6000 -> 512, so the width becomes 8000 * 512 / 6000 = 683.
+    expect(decodeOptions({ width: 8000, height: 6000 })).toEqual({
+      imageOrientation: "from-image",
+      resizeWidth: 683,
+      resizeQuality: "high",
+    });
+    // Portrait 3000 x 4000: the width is the short side.
+    expect(decodeOptions({ width: 3000, height: 4000 })).toEqual({
+      imageOrientation: "from-image",
+      resizeWidth: 512,
+      resizeQuality: "high",
+    });
+  });
+
+  it("never upscales and ignores sizes that make no sense", () => {
+    expect(decodeOptions({ width: 512, height: 900 })).toEqual({ imageOrientation: "from-image" });
+    expect(decodeOptions({ width: 0, height: 900 })).toEqual({ imageOrientation: "from-image" });
+    expect(decodeOptions({ width: Number.NaN, height: 900 })).toEqual({ imageOrientation: "from-image" });
   });
 });

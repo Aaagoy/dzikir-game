@@ -39,9 +39,51 @@ function centreCrop(width: number, height: number): Crop {
   return { sx: Math.floor((width - side) / 2), sy: Math.floor((height - side) / 2), side };
 }
 
+/** Short side a big photo is shrunk to while decoding: twice the output, so the final downscale stays smooth. */
+const DECODE_SHORT_SIDE = AVATAR_SIZE * 2;
+
+/**
+ * `createImageBitmap` options: always apply the EXIF orientation, and for a photo whose short side is above 512 px
+ * shrink it while decoding, so a 48 MP photo never sits in memory at full size. Only `resizeWidth` is given: the browser
+ * derives the height from the real (oriented) image, so the aspect ratio can never be distorted, even if `size` (read
+ * from an <img>) disagrees with the bitmap about the orientation. In that case the short side is still at least
+ * 384 px, more than the 256 px output.
+ */
+export function decodeOptions(size: { width: number; height: number } | null): ImageBitmapOptions {
+  const options: ImageBitmapOptions = { imageOrientation: "from-image" };
+  if (!size || !(size.width > 0) || !(size.height > 0)) return options;
+  const scale = DECODE_SHORT_SIDE / Math.min(size.width, size.height);
+  if (scale >= 1) return options;
+  return { ...options, resizeWidth: Math.round(size.width * scale), resizeQuality: "high" };
+}
+
+/** The photo's displayed size from an <img> (it reads the header; the pixels are decoded only when drawn). */
+function readSize(file: Blob): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    const done = (size: { width: number; height: number } | null) => {
+      URL.revokeObjectURL(url);
+      resolve(size);
+    };
+    img.onload = () => done({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => done(null);
+    img.src = url;
+  });
+}
+
 const browserDeps: CompressDeps = {
   async decode(file) {
-    const bitmap = await createImageBitmap(file);
+    const options = decodeOptions(await readSize(file));
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(file, options);
+    } catch (err) {
+      // A browser that rejects these options (rather than ignoring them) still gets a plain decode; a file it cannot
+      // read fails again here and is reported as unreadable.
+      if (!(err instanceof TypeError)) throw err;
+      bitmap = await createImageBitmap(file);
+    }
     return { width: bitmap.width, height: bitmap.height, source: bitmap, close: () => bitmap.close() };
   },
   encode(image, crop, type, quality) {

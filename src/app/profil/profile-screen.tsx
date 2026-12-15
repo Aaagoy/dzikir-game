@@ -6,6 +6,7 @@ import { ThemePicker } from "@/components/game/theme-picker";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Toast } from "@/components/ui/toast";
 import { LEVELS } from "@/content/levels";
 import { setAccountFlash } from "@/lib/firebase/account-flash";
 import { useAuth } from "@/lib/firebase/auth-provider";
@@ -23,6 +24,7 @@ import { Divider, SectionError, SectionHeading } from "./profile-parts";
 import { useProfilePost } from "./use-profile-post";
 
 export const DELETED_MESSAGE = "Akunmu sudah dihapus.";
+const SIGN_OUT_FAILED = "Tidak bisa keluar. Periksa koneksi, lalu coba lagi.";
 
 /** Why the page is going away: the sign-out to a new guest that follows must not count as a guest visit. */
 type Leaving = "sign-out" | "delete" | null;
@@ -37,6 +39,7 @@ export function ProfileScreen() {
   const { player, error } = usePlayer();
   useApplyAccountTheme(player); // the account theme wins once per session, as on the map
   const [leaving, setLeaving] = useState<Leaving>(null);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   // Next keeps a left page in <Activity mode="hidden">: coming back starts over, so the guest redirect applies again.
   useLayoutEffect(() => {
@@ -49,11 +52,17 @@ export function ProfileScreen() {
 
   async function signOut() {
     setLeaving("sign-out");
+    setSignOutError(null);
     try {
+      // Rejects only when signing out itself failed (a failed new-guest sign-in afterwards is retried later), so the
+      // player is still signed in here: stay on the profile and say so.
       await signOutToGuest();
-    } finally {
-      router.push("/");
+    } catch {
+      setLeaving(null);
+      setSignOutError(SIGN_OUT_FAILED);
+      return;
     }
+    router.push("/");
   }
 
   let body;
@@ -77,7 +86,9 @@ export function ProfileScreen() {
         email={email}
         usesPassword={providers.includes("password")}
         signingOut={leaving === "sign-out"}
+        signOutError={signOutError}
         onSignOut={signOut}
+        onDismissSignOutError={() => setSignOutError(null)}
         onDeleteStart={() => setLeaving("delete")}
         onDeleteFailed={() => setLeaving(null)}
         onDeleted={() => {
@@ -106,7 +117,9 @@ type ProfileContentProps = {
   email: string | null;
   usesPassword: boolean;
   signingOut: boolean;
+  signOutError: string | null;
   onSignOut(): void;
+  onDismissSignOutError(): void;
   onDeleteStart(): void;
   onDeleteFailed(): void;
   onDeleted(): void;
@@ -117,7 +130,9 @@ function ProfileContent({
   email,
   usesPassword,
   signingOut,
+  signOutError,
   onSignOut,
+  onDismissSignOutError,
   onDeleteStart,
   onDeleteFailed,
   onDeleted,
@@ -176,6 +191,11 @@ function ProfileContent({
           <Button variant="secondary" className="self-start" loading={signingOut} onClick={onSignOut}>
             Keluar
           </Button>
+          {signOutError && (
+            <Toast kind="error" onClose={onDismissSignOutError}>
+              {signOutError}
+            </Toast>
+          )}
         </div>
         <Divider />
         <div className="flex flex-col gap-3">

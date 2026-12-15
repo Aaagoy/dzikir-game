@@ -462,10 +462,15 @@ Ganti password tidak lewat API: klien memanggil `reauthenticateWithCredential` (
 `reauthenticateWithCredential` sekali lagi dengan password baru. Langkah terakhir perlu karena `updatePassword` mencabut
 token dari login sebelum waktu itu; kalau masuk ulang tadi jatuh di detik sebelumnya, semua token berikutnya dianggap
 dicabut di tempat yang memeriksa pencabutan (firebase-admin selalu memeriksanya di emulator), sehingga API menjawab
-`UNAUTHENTICATED`. Kalau langkah terakhir gagal, password tetap sudah berganti. Hanya tampil kalau akun punya provider
+`UNAUTHENTICATED`. Di produksi `verifyRequest` (`src/lib/api/auth.ts`) memanggil `verifyIdToken` tanpa `checkRevoked`,
+jadi pencabutan itu tidak diperiksa dan langkah terakhir hanya berjaga-jaga (misalnya kalau pemeriksaan pencabutan
+kelak dinyalakan). Kalau langkah terakhir gagal, password tetap sudah berganti. Hanya tampil kalau akun punya provider
 `password`.
 
-Kompresi foto di klien (`src/lib/profile/avatar-compress.ts`): hanya JPG/PNG/WebP, lalu `createImageBitmap` → crop
+Kompresi foto di klien (`src/lib/profile/avatar-compress.ts`): hanya JPG/PNG/WebP, lalu `createImageBitmap` dengan
+`imageOrientation: "from-image"` (orientasi EXIF dipakai). Foto yang sisi pendeknya di atas 512 px sudah dikecilkan saat
+di-decode (`resizeWidth` saja, dihitung dari ukuran `<img>`, supaya browser yang menjaga rasio sisi dan foto 48 MP tidak
+pernah utuh di memori). Setelah itu crop
 tengah (persegi) → canvas 256×256 → `toBlob("image/webp", q)`. `q` mulai 0.85 lalu turun 0.1 sampai paling rendah 0.35,
 sampai ukurannya ≤ 80 KB; kalau tetap terlalu besar, foto ditolak dengan pesan. Kalau browser mengembalikan jenis lain
 untuk WebP (Safari memberi PNG), langkah yang sama diulang dengan `image/jpeg` (latar putih untuk bagian transparan).

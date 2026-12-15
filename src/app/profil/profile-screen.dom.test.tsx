@@ -138,13 +138,12 @@ describe("ProfileScreen", () => {
   });
 
   it("COOLDOWN from server shows availableAt", async () => {
+    // Relative to the real clock the component reads: a server lock only applies while it is still in the future.
+    const availableAt = new Date(Date.now() + 3 * DAY);
+    const message = `Bisa diganti lagi pada ${formatWibLongDate(availableAt)}.`;
     fake.apiPost.mockResolvedValue({
       ok: false,
-      error: {
-        code: "COOLDOWN",
-        message: "Bisa diganti lagi pada Sabtu, 19 Des 2026.",
-        availableAt: "2026-12-19T03:00:00.000Z",
-      },
+      error: { code: "COOLDOWN", message, availableAt: availableAt.toISOString() },
     });
     const user = userEvent.setup();
     render(<ProfileScreen />);
@@ -154,7 +153,7 @@ describe("ProfileScreen", () => {
     await user.type(screen.getByLabelText("Nickname baru"), "Zahra Ayu");
     await user.click(screen.getByRole("button", { name: "Simpan nickname" }));
 
-    const note = await screen.findByText("Bisa diganti lagi pada Sabtu, 19 Des 2026.");
+    const note = await screen.findByText(message);
     const rename = screen.getByRole("button", { name: "Ganti nickname" });
     expect(rename.getAttribute("aria-disabled")).toBe("true");
     expect(rename.getAttribute("aria-describedby")).toBe(note.id);
@@ -225,15 +224,28 @@ describe("ProfileScreen", () => {
   });
 
   it("hide toggle posts settings", async () => {
-    fake.apiPost.mockResolvedValueOnce({ ok: true, data: { theme: "auto", hideFromLeaderboard: true } });
+    let resolveSave!: (value: unknown) => void;
+    fake.apiPost.mockReturnValueOnce(new Promise((resolve) => (resolveSave = resolve)));
     const user = userEvent.setup();
     render(<ProfileScreen />);
 
     const toggle = screen.getByRole("switch", { name: "Sembunyikan aku dari leaderboard" }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     await user.click(toggle);
+    // Optimistic: the switch moves before the save answers.
     expect(toggle.checked).toBe(true);
+    expect(toggle.getAttribute("aria-busy")).toBe("true");
+    expect(fake.apiPost).toHaveBeenCalledTimes(1);
     expect(fake.apiPost).toHaveBeenCalledWith("/api/profile/settings", { hideFromLeaderboard: true }, "token-1");
+
+    // One save at a time: a click while it is pending posts nothing and leaves the switch as it is.
+    await user.click(toggle);
+    expect(fake.apiPost).toHaveBeenCalledTimes(1);
+    expect(toggle.checked).toBe(true);
+
+    resolveSave({ ok: true, data: { theme: "auto", hideFromLeaderboard: true } });
+    await waitFor(() => expect(toggle.getAttribute("aria-busy")).toBeNull());
+    expect(toggle.checked).toBe(true);
 
     // A failed save puts the switch back and says so.
     fake.apiPost.mockResolvedValueOnce({ ok: false, error: { code: "NETWORK", message: "Tidak ada koneksi. Coba lagi." } });
@@ -294,6 +306,27 @@ describe("ProfileScreen", () => {
     await user.click(screen.getByRole("button", { name: "Keluar" }));
     await waitFor(() => expect(fake.push).toHaveBeenCalledWith("/"));
     expect(fake.replace).not.toHaveBeenCalled();
+  });
+
+  it("a failed sign-out stays on the profile, says so, and allows another try", async () => {
+    fake.signOutToGuest.mockRejectedValueOnce(new Error("auth/network-request-failed"));
+    const user = userEvent.setup();
+    render(<ProfileScreen />);
+
+    const signOut = screen.getByRole("button", { name: "Keluar" });
+    await user.click(signOut);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Tidak bisa keluar. Periksa koneksi, lalu coba lagi.",
+    );
+    expect(fake.push).not.toHaveBeenCalled();
+    expect(fake.replace).not.toHaveBeenCalled();
+    expect(signOut.getAttribute("aria-busy")).toBeNull();
+
+    // Still signed in: a second try works and goes home.
+    await user.click(signOut);
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith("/"));
+    expect(fake.signOutToGuest).toHaveBeenCalledTimes(2);
   });
 
   it("sends a guest to /daftar", () => {
