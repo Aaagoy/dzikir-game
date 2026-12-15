@@ -120,7 +120,7 @@ setelah padding), `max-w-app` 72rem (1152 px). Breakpoint: `md` 768 px dan `lg` 
 | Halaman | HP | Laptop |
 |---|---|---|
 | Header (`HUD` + `SiteNav`) | judul di baris pertama, `SiteNav` ubin 56 px di baris kedua | satu baris selebar `max-w-app`: kembali, judul, tautan navigasi (ikon + label, 44 px), streak |
-| Beranda | satu kolom | dua kolom dari `lg`: perkenalan + "Main sekarang" (tombol tidak selebar kolom) di kiri, "Pilih tema" di panel kanan |
+| Beranda | bilah atas (nama + `HomeAccountLinks`), satu kolom, pesawat di lintasan sebagai ilustrasi | bilah atas sama; dua kolom dari `lg`: judul, teks, "Main sekarang", janji privasi di kiri, pratinjau layar main (Lv 1 dari isi level, lafal 56 px, hitungan, "Mendengarkan…") di kanan; "Pilih tema" empat kolom di bawahnya |
 | Peta level | satu kolom | dua kolom koran dari `md` (Bab 1–2 lalu 3–4), tanpa celah di bawah bab yang pendek |
 | Layar main | satu kolom | lintasan dan bacaan di `max-w-read`, lafal 56 px dari `lg`, tombol tetap di kolom `max-w-phone` |
 | Leaderboard, Tentang, Privasi | satu kolom | `max-w-read` di tengah |
@@ -148,6 +148,7 @@ setelah padding), `max-w-app` 72rem (1152 px). Breakpoint: `md` 768 px dan `lg` 
 | `CooldownButton` | aktif, terkunci + tanggal tersedia | Terkunci: `aria-disabled` (tetap bisa difokus, klik diabaikan) dan di bawahnya "Bisa diganti lagi pada {tanggal}" yang ditautkan lewat `aria-describedby`. Kalau server menjawab `COOLDOWN`, pesan server yang dipakai |
 | `LeaderboardRow` | biasa, "kamu", top 3 | Peringkat, avatar inisial (tanpa foto), nickname, total bacaan kecil di bawahnya (penentu kalau seri), dan streak (ikon api, angka, "hari"). Top 3 (hanya kalau streak yang tampil > 0): lencana peringkat bergaris + ikon penghargaan. "Kamu": label "Kamu" (`--on-accent` di atas `--accent`) + latar `--accent` tipis. Jadi tidak hanya dibedakan warna. Pembaca layar mendengar "Peringkat N", nickname, "Streak N hari", dan total bacaan |
 | `SiteNav` | item aktif (`aria-current="page"`), biasa | Lewat prop `nav` di HUD: di bawah judul di HP, sebaris dari `lg` (ikon dan label sebaris, tinggi 44 px). Di peta, leaderboard, profil, dan Tentang: Peta, Leaderboard, Profil (tamu: Daftar), Tentang. Ikon + label teks, tinggi 56 px; item aktif berupa ubin `--surface` dengan bayangan kartu. Kolom Leaderboard lebih lebar supaya labelnya satu baris di 360 px. Hanya memakai `useAuth`, tanpa Firestore; slot akun dikosongkan sampai status login diketahui |
+| `HomeAccountLinks` | tamu: "Masuk" (ghost) + "Daftar" (secondary); terdaftar: "Profil"; belum diketahui: ruang kosong | Di bilah atas beranda. Hanya `useAuth`, tanpa Firestore |
 | `Toast` | info, sukses, error | |
 | Saklar "Suara finis" | layar selesai (tombol ghost kecil, `role="switch"`, ikon speaker + "Nyala"/"Mati"), profil (saklar seperti "Sembunyikan aku") | Status tidak hanya lewat warna: ikon dan kata berganti. Tersimpan di browser saja |
 | `ReadPageFrame` | /tentang, /privasi | Halaman baca: HUD (kembali ke beranda), teks di atas langit dalam kolom `max-w-read`, judul bagian `text-xl`, tautan bergaris bawah. Data berulang (daftar level per bab) di atas `Card`; teks biasa tidak dibungkus kartu |

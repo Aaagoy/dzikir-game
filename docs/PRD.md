@@ -143,8 +143,10 @@ Kalau masih dalam masa tunggu, tombolnya mati dan muncul keterangan "Bisa digant
 
 ### 4.9 Halaman lain
 
-- **Beranda**: penjelasan singkat, tombol "Main sekarang" (langsung jadi tamu), dan janji privasi
-  ("Suaramu tidak pernah keluar dari HP-mu"). Kaki halaman menautkan Tentang dan Privasi.
+- **Beranda**: bilah atas dengan tombol **Masuk** dan **Daftar** (pemain terdaftar melihat **Profil**), penjelasan
+  singkat, tombol "Main sekarang" (langsung jadi tamu), janji privasi ("Suaramu tidak pernah keluar dari
+  perangkatmu"), dan pilihan tema. Di laptop ada pratinjau layar main di samping penjelasan. Kaki halaman menautkan
+  Tentang dan Privasi.
 - **Tentang** (`/tentang`): cara bermain, daftar 20 level per bab beserta rujukannya (judul dan rujukan dari
   `levels.ts`), penjelasan ChatHPT dan Majelis Tarjih sebagai sumber, cara kerja pengenalan suara di perangkat, lisensi
   model Tilawa (NPL-1.2), dan batas pemeriksaan kecurangan (ARCHITECTURE §9). Punya navigasi ringkas.

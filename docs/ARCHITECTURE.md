@@ -55,7 +55,7 @@ Prinsip:
 ```
 src/
   app/
-    page.tsx                        Beranda (statis: tidak menunggu model atau Firebase)
+    page.tsx                        Beranda (statis: tidak menunggu model atau Firestore; tombol Masuk/Daftar hanya membaca useAuth)
     layout.tsx                      Font, boot script tema, ThemeProvider + AuthProvider (login tamu otomatis)
     dev/recognizer/page.tsx         Halaman debug pengenal suara (404 di produksi)
     dev/components/page.tsx         Etalase komponen game per tema (404 di produksi)

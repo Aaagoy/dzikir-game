@@ -58,8 +58,11 @@ function Preview({ skies }: { skies: Sky[] }) {
   );
 }
 
-/** The four theme choices as a radio group (WAI-ARIA pattern: arrow keys move and select, one tab stop). */
-export function ThemePicker() {
+/**
+ * The four theme choices as a radio group (WAI-ARIA pattern: arrow keys move and select, one tab stop). Two columns;
+ * `className` adds to the grid (the home page uses four columns on a laptop).
+ */
+export function ThemePicker({ className = "" }: { className?: string }) {
   const { pref, setPref } = useTheme();
   const { onChange } = useSaveAccountTheme();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -79,7 +82,7 @@ export function ThemePicker() {
   }
 
   return (
-    <div role="radiogroup" aria-label="Tema" className="grid grid-cols-2 gap-3">
+    <div role="radiogroup" aria-label="Tema" className={`grid grid-cols-2 gap-3 ${className}`.trim()}>
       {OPTIONS.map((o, i) => {
         const checked = o.pref === pref;
         return (
