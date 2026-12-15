@@ -516,6 +516,11 @@ ulang dengan `displayLeaderboard(rows, useWibToday())`. Pemain terdaftar yang ba
 tempatnya; yang tidak ada (dan punya nickname serta tidak bersembunyi) memanggil `GET /api/leaderboard/me` untuk baris
 "Posisi kamu". Tamu, pemain yang bersembunyi, dan pemain tanpa nickname tidak memanggilnya: mereka mendapat catatan
 netral, dan baris lamanya sendiri (dari hasil yang masih disimpan) langsung disembunyikan.
+Karena daftar (50 teratas menurut nilai tersimpan) dan peringkat `me` (perkiraan) bisa sedikit berbeda selama masih ada
+streak tersimpan yang sudah putus, halaman menampilkan catatan netral "Peringkat diperbarui setiap tengah malam WIB, jadi
+urutan bisa sedikit berbeda sampai saat itu." di atas daftar dan di bagian "Posisi kamu" setiap kali ada baris yang
+`shownStreak`-nya lebih kecil dari `currentStreak` tersimpannya. "Posisi kamu" menampilkan placeholder selama memuat;
+galat `NETWORK` memakai pesan koneksi, kode lain "Posisimu belum bisa ditampilkan.", keduanya dengan tombol "Coba lagi".
 `GET /api/leaderboard/me` (hanya pemain terdaftar; tamu → `NOT_REGISTERED`) menjawab `{ rank: null }` untuk pemain
 yang bersembunyi atau belum punya nickname. Selain itu `{ rank, shownStreak, totalReadings }`, dengan
 `shownStreak = effectiveStreak(baris leaderboard, tanggal WIB dari now)` dan peringkat dari count aggregation:

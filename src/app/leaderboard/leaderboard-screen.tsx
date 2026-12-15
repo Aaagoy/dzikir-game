@@ -18,7 +18,13 @@ type Board = { status: "loading" } | { status: "error" } | { status: "ready"; ro
 
 /** `GET /api/leaderboard/me` (ARCHITECTURE §6.5). */
 type MeResponse = { rank: null } | { rank: number; shownStreak: number; totalReadings: number };
-type Me = { uid: string } & ({ status: "ready"; data: MeResponse } | { status: "error" });
+type Me = { uid: string } & (
+  | { status: "loading" }
+  | { status: "ready"; data: MeResponse }
+  | { status: "error"; network: boolean }
+);
+
+export const STALE_NOTE = "Peringkat diperbarui setiap tengah malam WIB, jadi urutan bisa sedikit berbeda sampai saat itu.";
 
 const TEXT_LINK =
   "inline-flex min-h-11 items-center self-start rounded-control text-sm font-semibold text-ink underline decoration-1 underline-offset-4 hover:decoration-2";
@@ -37,10 +43,15 @@ export function LeaderboardScreen() {
   const [attempt, setAttempt] = useState(0);
   const [board, setBoard] = useState<Board>({ status: "loading" });
   const [me, setMe] = useState<Me | null>(null);
+  const [meAttempt, setMeAttempt] = useState(0);
 
-  // Next keeps a left page in <Activity mode="hidden">: coming back reads again (from the 60 s cache when fresh).
+  // Next keeps a left page in <Activity mode="hidden">: coming back reads again (from the 60 s cache when fresh), and
+  // the old rank is forgotten so it does not flash before the new answer.
   useLayoutEffect(() => {
-    return () => setBoard({ status: "loading" });
+    return () => {
+      setBoard({ status: "loading" });
+      setMe(null);
+    };
   }, []);
 
   useEffect(() => {
@@ -67,6 +78,8 @@ export function LeaderboardScreen() {
         )
       : null;
   const inTop = rows !== null && uid !== null && rows.some((r) => r.uid === uid);
+  // Rows whose stored streak is already broken (before the midnight cron): the order can still shift a little.
+  const stale = rows !== null && rows.some((r) => r.shownStreak < r.currentStreak);
   // Ask the server for the rank only when the player should be listed but is not in the rows read here.
   const meUid = listed && rows !== null && !inTop ? uid : null;
 
@@ -75,14 +88,19 @@ export function LeaderboardScreen() {
     let live = true;
     getIdToken()
       .then((token) => apiGet<MeResponse>("/api/leaderboard/me", token))
-      .then(
-        (res) => live && setMe(res.ok ? { uid: meUid, status: "ready", data: res.data } : { uid: meUid, status: "error" }),
-      )
-      .catch(() => live && setMe({ uid: meUid, status: "error" }));
+      .then((res) => {
+        if (!live) return;
+        setMe(
+          res.ok
+            ? { uid: meUid, status: "ready", data: res.data }
+            : { uid: meUid, status: "error", network: res.error.code === "NETWORK" },
+        );
+      })
+      .catch(() => live && setMe({ uid: meUid, status: "error", network: true })); // no token: the sign-in is offline
     return () => {
       live = false;
     };
-  }, [meUid, getIdToken]);
+  }, [meUid, getIdToken, meAttempt]);
 
   if (board.status === "error") {
     return (
@@ -105,7 +123,8 @@ export function LeaderboardScreen() {
   }
   if (rows === null) return <BoardSkeleton />;
 
-  const mine = me && me.uid === meUid ? me : null;
+  // Until this uid's answer arrives (also after a hide and return) the section shows a placeholder.
+  const mine: Me | null = meUid ? (me && me.uid === meUid ? me : { uid: meUid, status: "loading" }) : null;
 
   return (
     <>
@@ -133,35 +152,74 @@ export function LeaderboardScreen() {
           <p className="text-sm text-ink-muted">Pemain terdaftar yang menyelesaikan level akan tampil di sini.</p>
         </Card>
       ) : (
-        <Card className="p-2">
-          <ol aria-label="50 teratas" className="flex flex-col gap-0.5">
-            {rows.map((r) => (
-              <LeaderboardRow
-                key={r.uid}
-                rank={r.rank}
-                nickname={r.nickname}
-                shownStreak={r.shownStreak}
-                totalReadings={r.totalReadings}
-                variant={r.uid === uid && listed ? "me" : r.rank <= 3 ? "top" : "normal"}
-              />
-            ))}
-          </ol>
-        </Card>
+        <div className="flex flex-col gap-2">
+          {stale && <StaleNote />}
+          <Card className="p-2">
+            <ol aria-label="50 teratas" className="flex flex-col gap-0.5">
+              {rows.map((r) => (
+                <LeaderboardRow
+                  key={r.uid}
+                  rank={r.rank}
+                  nickname={r.nickname}
+                  shownStreak={r.shownStreak}
+                  totalReadings={r.totalReadings}
+                  variant={r.uid === uid && listed ? "me" : r.rank <= 3 && r.shownStreak > 0 ? "top" : "normal"}
+                />
+              ))}
+            </ol>
+          </Card>
+        </div>
       )}
 
-      {member && mine && <MyPosition me={mine} nickname={member.nickname ?? ""} />}
+      {member && mine && (
+        <MyPosition
+          me={mine}
+          nickname={member.nickname ?? ""}
+          stale={stale}
+          onRetry={() => {
+            setMe({ uid: mine.uid, status: "loading" });
+            setMeAttempt((n) => n + 1);
+          }}
+        />
+      )}
     </>
   );
 }
 
-function MyPosition({ me, nickname }: { me: Me; nickname: string }) {
+type MyPositionProps = { me: Me; nickname: string; stale: boolean; onRetry(): void };
+
+function MyPosition({ me, nickname, stale, onRetry }: MyPositionProps) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h2 id={headingId} className="px-1 pt-2 text-base font-bold text-ink theme-arcade:font-pixel theme-arcade:text-sm">
         Posisi kamu
       </h2>
-      {me.status === "ready" && me.data.rank !== null ? (
+      {stale && <StaleNote />}
+      {me.status === "loading" ? (
+        <Card className="p-2">
+          <p role="status" className="sr-only">
+            Memuat posisimu…
+          </p>
+          <span aria-hidden="true" className="flex min-h-14 items-center gap-3 px-2 py-2">
+            <span className="size-6 shrink-0 rounded-control bg-track" />
+            <span className="size-9 shrink-0 rounded-control bg-track" />
+            <span className="h-3 w-32 max-w-full flex-1 rounded-control bg-track" />
+            <span className="h-4 w-10 shrink-0 rounded-control bg-track" />
+          </span>
+        </Card>
+      ) : me.status === "error" ? (
+        <Card className="flex flex-col gap-3 p-4">
+          <p className="text-sm text-ink-muted">
+            {me.network
+              ? "Posisimu belum bisa dimuat. Periksa koneksi, lalu coba lagi."
+              : "Posisimu belum bisa ditampilkan."}
+          </p>
+          <Button variant="secondary" className="self-start" onClick={onRetry}>
+            Coba lagi
+          </Button>
+        </Card>
+      ) : me.data.rank !== null ? (
         <Card highlighted className="p-2">
           <ol>
             <LeaderboardRow
@@ -175,11 +233,7 @@ function MyPosition({ me, nickname }: { me: Me; nickname: string }) {
         </Card>
       ) : (
         <Card className="p-4">
-          <p className="text-sm text-ink-muted">
-            {me.status === "error"
-              ? "Posisimu belum bisa dimuat. Periksa koneksi, lalu muat ulang."
-              : "Posisimu belum tersedia. Coba lagi sebentar lagi."}
-          </p>
+          <p className="text-sm text-ink-muted">Posisimu belum tersedia. Coba lagi sebentar lagi.</p>
         </Card>
       )}
     </section>
@@ -208,6 +262,11 @@ function GuestPrompt() {
       </Card>
     </section>
   );
+}
+
+/** Shown while some stored streak is already broken: ranks settle when the cron runs (ARCHITECTURE §6.5). */
+function StaleNote() {
+  return <p className="px-1 text-xs leading-relaxed text-ink">{STALE_NOTE}</p>;
 }
 
 /** A neutral note on a surface: why the player is not on the board, and what they can do about it. */

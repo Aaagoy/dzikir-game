@@ -8,7 +8,10 @@ type LeaderboardRowProps = {
   nickname: string;
   shownStreak: number;
   totalReadings: number;
-  /** "me" wins over "top": the player's own row in the top 3 keeps the top badge as well. */
+  /**
+   * "me" wins over "top": the player's own row in the top 3 keeps the top badge as well. A row whose shown streak is 0
+   * is never marked as one of the top 3.
+   */
   variant: LeaderboardRowVariant;
 };
 
@@ -19,7 +22,7 @@ type LeaderboardRowProps = {
  */
 export function LeaderboardRow({ rank, nickname, shownStreak, totalReadings, variant }: LeaderboardRowProps) {
   const me = variant === "me";
-  const top = variant === "top" || (me && rank <= 3);
+  const top = (variant === "top" || me) && rank <= 3 && shownStreak > 0;
   return (
     <li
       className={`flex min-h-14 items-center gap-3 rounded-control px-2 py-2 theme-arcade:rounded-none ${me ? "bg-accent/15" : ""}`.trim()}

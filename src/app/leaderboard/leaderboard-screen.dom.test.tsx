@@ -1,4 +1,5 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardRow } from "@/lib/game/leaderboard";
@@ -91,7 +92,7 @@ describe("LeaderboardScreen", () => {
     expect(within(await topList()).getAllByRole("listitem")).toHaveLength(50);
     const mine = await screen.findByRole("region", { name: "Posisi kamu" });
     expect(fake.apiGet).toHaveBeenCalledWith("/api/leaderboard/me", "member-token");
-    const item = within(mine).getByRole("listitem");
+    const item = await within(mine).findByRole("listitem");
     expect(within(item).getByText("73")).toBeTruthy();
     expect(within(item).getByText("Zahra")).toBeTruthy();
     expect(within(item).getByText("Kamu")).toBeTruthy();
@@ -180,6 +181,121 @@ describe("LeaderboardScreen", () => {
     fake.load.mockReturnValue(new Promise(() => {}));
     render(<LeaderboardScreen />);
     expect(screen.getByRole("status").textContent).toBe("Memuat leaderboard…");
+  });
+
+  const STALE_NOTE = "Peringkat diperbarui setiap tengah malam WIB, jadi urutan bisa sedikit berbeda sampai saat itu.";
+  const outsideTop = () => Array.from({ length: 50 }, (_, i) => row(`p${i}`, { totalReadings: 1000 - i }));
+
+  it("notes that ranks catch up at midnight when a stored streak is stale, also under Posisi kamu", async () => {
+    setMember();
+    fake.load.mockResolvedValue([
+      ...outsideTop().slice(1),
+      row("Stale", { currentStreak: 30, lastActiveDate: "2026-12-12" }),
+    ]);
+    fake.apiGet.mockResolvedValue({ ok: true, data: { rank: 73, shownStreak: 2, totalReadings: 40 } });
+    render(<LeaderboardScreen />);
+
+    await topList();
+    const mine = await screen.findByRole("region", { name: "Posisi kamu" });
+    expect(screen.getAllByText(STALE_NOTE)).toHaveLength(2);
+    expect(within(mine).getByText(STALE_NOTE)).toBeTruthy();
+  });
+
+  it("shows no stale note when every stored streak is live", async () => {
+    setMember();
+    fake.load.mockResolvedValue(outsideTop());
+    fake.apiGet.mockResolvedValue({ ok: true, data: { rank: 73, shownStreak: 2, totalReadings: 40 } });
+    render(<LeaderboardScreen />);
+
+    await screen.findByRole("region", { name: "Posisi kamu" });
+    expect(screen.queryByText(STALE_NOTE)).toBeNull();
+  });
+
+  it("shows a placeholder while the own rank loads", async () => {
+    setMember();
+    fake.load.mockResolvedValue(outsideTop());
+    fake.apiGet.mockReturnValue(new Promise(() => {}));
+    render(<LeaderboardScreen />);
+
+    const mine = await screen.findByRole("region", { name: "Posisi kamu" });
+    expect(within(mine).getByRole("status").textContent).toBe("Memuat posisimu…");
+  });
+
+  it("rank null from the server shows a neutral note", async () => {
+    setMember();
+    fake.load.mockResolvedValue(outsideTop());
+    fake.apiGet.mockResolvedValue({ ok: true, data: { rank: null } });
+    render(<LeaderboardScreen />);
+
+    const mine = await screen.findByRole("region", { name: "Posisi kamu" });
+    expect(await within(mine).findByText("Posisimu belum tersedia. Coba lagi sebentar lagi.")).toBeTruthy();
+    expect(within(mine).queryByRole("listitem")).toBeNull();
+  });
+
+  it("a server error shows a neutral message, and Coba lagi asks again", async () => {
+    setMember();
+    fake.load.mockResolvedValue(outsideTop());
+    fake.apiGet
+      .mockResolvedValueOnce({ ok: false, error: { code: "INTERNAL", message: "Terjadi gangguan. Coba lagi." } })
+      .mockResolvedValue({ ok: true, data: { rank: 73, shownStreak: 2, totalReadings: 40 } });
+    const user = userEvent.setup();
+    render(<LeaderboardScreen />);
+
+    const mine = await screen.findByRole("region", { name: "Posisi kamu" });
+    expect(await within(mine).findByText("Posisimu belum bisa ditampilkan.")).toBeTruthy();
+    expect(within(mine).queryByText(/Periksa koneksi/)).toBeNull();
+    await user.click(within(mine).getByRole("button", { name: "Coba lagi" }));
+    expect(await within(mine).findByText("73")).toBeTruthy();
+    expect(fake.apiGet).toHaveBeenCalledTimes(2);
+  });
+
+  it("a network failure keeps the connection message", async () => {
+    setMember();
+    fake.load.mockResolvedValue(outsideTop());
+    fake.apiGet.mockResolvedValue({ ok: false, error: { code: "NETWORK", message: "Tidak ada koneksi. Coba lagi." } });
+    render(<LeaderboardScreen />);
+
+    const mine = await screen.findByRole("region", { name: "Posisi kamu" });
+    expect(await within(mine).findByText("Posisimu belum bisa dimuat. Periksa koneksi, lalu coba lagi.")).toBeTruthy();
+  });
+
+  it("a player who just hid is left out of a read kept from before", async () => {
+    setMember({ hideFromLeaderboard: true });
+    fake.load.mockResolvedValue([row("Ali", { currentStreak: 9 }), row("me-1", { nickname: "Zahra" })]);
+    render(<LeaderboardScreen />);
+
+    const items = within(await topList()).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(screen.queryByText("Zahra")).toBeNull();
+  });
+
+  it("does not flash an old rank when the hidden page comes back", async () => {
+    setMember();
+    fake.load.mockResolvedValue(outsideTop());
+    fake.apiGet.mockResolvedValueOnce({ ok: true, data: { rank: 73, shownStreak: 2, totalReadings: 40 } });
+    const view = render(
+      <Activity mode="visible">
+        <LeaderboardScreen />
+      </Activity>,
+    );
+    await screen.findByText("73");
+
+    fake.apiGet.mockReturnValue(new Promise(() => {}));
+    view.rerender(
+      <Activity mode="hidden">
+        <LeaderboardScreen />
+      </Activity>,
+    );
+    await act(async () => {
+      view.rerender(
+        <Activity mode="visible">
+          <LeaderboardScreen />
+        </Activity>,
+      );
+    });
+    const mine = await screen.findByRole("region", { name: "Posisi kamu" });
+    expect(within(mine).queryByText("73")).toBeNull();
+    expect(within(mine).getByRole("status").textContent).toBe("Memuat posisimu…");
   });
 
   it("applies a registered player's account theme", async () => {
