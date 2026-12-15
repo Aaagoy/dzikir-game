@@ -36,3 +36,29 @@ export function displayLeaderboard(rows: BoardRow[], today: string): DisplayRow[
     return { ...r, rank };
   });
 }
+
+function count(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** A "YYYY-MM-DD" date or null; undefined when the value is neither (a damaged field). */
+function dateField(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
+/**
+ * A stored `leaderboard/{uid}` document as a board row, or null when any field is damaged: a broken row is left out
+ * rather than shown with wrong numbers. Fields the board does not show (`updatedAt`) are dropped.
+ */
+export function toBoardRow(uid: string, data: Record<string, unknown> | undefined): BoardRow | null {
+  if (!data || typeof data.nickname !== "string" || data.nickname.length === 0) return null;
+  const currentStreak = count(data.currentStreak);
+  const bestStreak = count(data.bestStreak);
+  const totalReadings = count(data.totalReadings);
+  const lastActiveDate = dateField(data.lastActiveDate);
+  const streakSince = dateField(data.streakSince);
+  if (currentStreak === null || bestStreak === null || totalReadings === null) return null;
+  if (lastActiveDate === undefined || streakSince === undefined) return null;
+  return { uid, nickname: data.nickname, currentStreak, bestStreak, totalReadings, lastActiveDate, streakSince };
+}

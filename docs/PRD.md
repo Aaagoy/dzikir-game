@@ -103,6 +103,10 @@ dalam huruf latin beserta artinya.
 - Hanya pemain terdaftar yang tidak menyembunyikan diri. Tamu tidak tampil.
 - Menampilkan 50 teratas, ditambah baris "posisi kamu" untuk pemain yang sedang login (kalau tidak masuk 50 besar).
 - Streak yang sudah putus tidak boleh tetap tampil di atas. Lihat ARCHITECTURE §6.5.
+- Tamu melihat ajakan "Daftar supaya bisa masuk leaderboard". Pemain yang menyembunyikan diri atau belum punya
+  nickname melihat catatan netral tentang alasannya, beserta tautan ke profil atau ke "Pilih nickname".
+- Hasil baca leaderboard disimpan di memori 60 detik supaya hemat kuota baca Spark.
+- Navigasi ringkas (Peta, Leaderboard, Profil atau Daftar untuk tamu, Tentang) ada di peta, leaderboard, dan profil.
 
 ### 4.7 Profil
 
@@ -134,7 +138,7 @@ Kalau masih dalam masa tunggu, tombolnya mati dan muncul keterangan "Bisa digant
 ### 4.9 Halaman lain
 
 - **Beranda**: penjelasan singkat, tombol "Main sekarang" (langsung jadi tamu), dan janji privasi
-  ("Suaramu tidak pernah keluar dari HP-mu").
+  ("Suaramu tidak pernah keluar dari HP-mu"). Kaki halaman menautkan Tentang dan Privasi.
 - **Tentang & Sumber**: daftar 20 level beserta dalilnya, penjelasan ChatHPT dan Majelis Tarjih sebagai rujukan,
   lisensi model Tilawa (NPL-1.2), dan cara kerja pengenalan suara.
 - **Privasi**: data apa yang disimpan (lihat ARCHITECTURE §5) dan apa yang tidak (suara, transkrip).

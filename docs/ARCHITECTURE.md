@@ -64,7 +64,10 @@ src/
     main/[levelId]/page.tsx         Layar main: generateStaticParams 1–20, id lain notFound(); params dibaca di <Suspense>
     main/[levelId]/play-screen.tsx  Client: useReducer(playReducer) + satu RecognizerClient; fase reducer -> start/stop
                                     pengenal suara dan POST /api/runs, /api/runs/{runId}/complete
-    leaderboard/page.tsx
+    leaderboard/page.tsx            Leaderboard: HUD + SiteNav + keterangan urutan (merender leaderboard-screen.tsx)
+    leaderboard/leaderboard-screen.tsx  Client: 50 teratas (displayLeaderboard, useWibToday), baris "Posisi kamu" dari
+                                    GET /api/leaderboard/me, ajakan daftar untuk tamu, catatan untuk yang tersembunyi
+                                    atau belum punya nickname
     profil/page.tsx                 Profil (merender profil/profile-screen.tsx); tamu diarahkan ke /daftar
     profil/profile-screen.tsx       Client: foto, nickname (CooldownButton), statistik, sembunyi dari leaderboard, tema,
                                     password (hanya provider password), keluar, hapus akun dalam <dialog> (ketik HAPUS)
@@ -92,7 +95,9 @@ src/
     levels.ts                       Isi 20 level (sumber kebenaran isi game)
   lib/
     firebase/client.ts              Inisialisasi SDK klien (app + Auth saja, tanpa Firestore)
-    firebase/firestore.ts           getDb(): Firestore klien, hanya dimuat oleh usePlayer
+    firebase/firestore.ts           getDb(): Firestore klien, hanya dimuat oleh usePlayer dan leaderboard-query
+    firebase/leaderboard-query.ts   loadLeaderboard(): query 50 teratas (urutan index §5.3), disimpan di memori 60 detik,
+                                    baca yang sedang berjalan dipakai bersama, gagal tidak disimpan
     firebase/admin.ts               Inisialisasi firebase-admin (server saja; menolak env emulator di produksi)
     firebase/auth-provider.tsx      Login anonim otomatis, useAuth(); getIdToken() mencoba login tamu sekali lagi;
                                     providers, email, refresh() setelah link, signOutToGuest()
@@ -123,6 +128,7 @@ src/
     game/cooldown.ts                Batas 7 hari
     game/nickname.ts                Normalisasi & validasi nickname
     game/merge.ts                   Gabungkan progres tamu ke akun
+    game/leaderboard.ts             effectiveStreak, displayLeaderboard, toBoardRow (dokumen rusak dilewati)
     time/wib.ts                     Tanggal WIB dari Date server
     time/use-wib-today.ts           useWibToday(): tanggal WIB perangkat untuk tampilan, dibaca ulang tiap 60 detik
     time/use-now-minute.ts          useNowMinute(): jam perangkat (dibulatkan ke menit) untuk tampilan jeda 7 hari
@@ -504,7 +510,12 @@ Streak yang tersimpan selalu diputuskan server (jam server, WIB); tampilan strea
 putus" di klien memakai jam perangkat (`useWibToday()`, dibaca ulang tiap 60 detik dan saat tab tampil lagi, jadi
 berganti pada 00.00 WIB), sehingga jam HP yang salah hanya memengaruhi tampilan.
 
-Query leaderboard di klien: `orderBy currentStreak desc, totalReadings desc, streakSince asc, limit 50`.
+Query leaderboard di klien: `orderBy currentStreak desc, totalReadings desc, streakSince asc, limit 50`, lewat
+`loadLeaderboard()` (`getDocs` sekali, bukan listener) yang menyimpan hasilnya di memori 60 detik. Hasilnya diurutkan
+ulang dengan `displayLeaderboard(rows, useWibToday())`. Pemain terdaftar yang barisnya ada di 50 itu ditandai "Kamu" di
+tempatnya; yang tidak ada (dan punya nickname serta tidak bersembunyi) memanggil `GET /api/leaderboard/me` untuk baris
+"Posisi kamu". Tamu, pemain yang bersembunyi, dan pemain tanpa nickname tidak memanggilnya: mereka mendapat catatan
+netral, dan baris lamanya sendiri (dari hasil yang masih disimpan) langsung disembunyikan.
 `GET /api/leaderboard/me` (hanya pemain terdaftar; tamu → `NOT_REGISTERED`) menjawab `{ rank: null }` untuk pemain
 yang bersembunyi atau belum punya nickname. Selain itu `{ rank, shownStreak, totalReadings }`, dengan
 `shownStreak = effectiveStreak(baris leaderboard, tanggal WIB dari now)` dan peringkat dari count aggregation:

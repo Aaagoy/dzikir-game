@@ -55,11 +55,12 @@ export function SkyLink({ href, children }: { href: string; children: ReactNode 
   );
 }
 
-/** The page frame of the account pages: back link, title, and a 480 px column. */
-export function AccountPageFrame({ title, children }: { title: string; children: ReactNode }) {
+/** The page frame of the account pages: back link, title, an optional `nav` (SiteNav on /profil), and a 480 px column. */
+export function AccountPageFrame({ title, nav, children }: { title: string; nav?: ReactNode; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <HUD title={title} backHref="/main" />
+      {nav}
       <div className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-10">{children}</div>
     </main>
   );

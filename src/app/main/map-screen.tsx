@@ -7,6 +7,7 @@ import Link from "next/link";
 import { FunfactCard } from "@/components/game/funfact-card";
 import { HUD } from "@/components/game/hud";
 import { LevelMap } from "@/components/game/level-map";
+import { SiteNav } from "@/components/game/site-nav";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
@@ -41,6 +42,7 @@ export function MapScreen() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <HUD title="Peta level" backHref="/" streak={streak} />
+      <SiteNav current="map" />
       <div className="flex flex-1 flex-col gap-5 px-4 pt-2 pb-10">
         {flash && (
           <Toast kind={flash.kind} onClose={dismissFlash}>

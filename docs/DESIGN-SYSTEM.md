@@ -130,7 +130,8 @@ bukan hiasan umum.
 | `ThemePicker` | 4 pilihan dengan pratinjau mini | Tamu juga bisa |
 | `Avatar` | foto, default (inisial di atas warna tema) | Inisial = huruf pertama nickname, `--on-accent` di atas `--accent`; tanpa nickname: ikon orang. Bentuk ikut `--radius-control` (bulat di Fajar, sudut membulat di Malam, kotak di Arcade). Foto memakai `alt="Foto profil {nickname}"`, inisial `aria-hidden` karena nickname selalu tampil di sebelahnya. Foto hanya untuk profil milik sendiri |
 | `CooldownButton` | aktif, terkunci + tanggal tersedia | Terkunci: `aria-disabled` (tetap bisa difokus, klik diabaikan) dan di bawahnya "Bisa diganti lagi pada {tanggal}" yang ditautkan lewat `aria-describedby`. Kalau server menjawab `COOLDOWN`, pesan server yang dipakai |
-| `LeaderboardRow` | biasa, "kamu", top 3 | |
+| `LeaderboardRow` | biasa, "kamu", top 3 | Peringkat, avatar inisial (tanpa foto), nickname, total bacaan kecil di bawahnya (penentu kalau seri), dan streak (ikon api, angka, "hari"). Top 3: lencana peringkat bergaris + ikon penghargaan. "Kamu": label "Kamu" (`--on-accent` di atas `--accent`) + latar `--accent` tipis. Jadi tidak hanya dibedakan warna. Pembaca layar mendengar "Peringkat N", nickname, "Streak N hari", dan total bacaan |
+| `SiteNav` | item aktif (`aria-current="page"`), biasa | Di bawah HUD peta, leaderboard, dan profil: Peta, Leaderboard, Profil (tamu: Daftar), Tentang. Ikon + label teks, tinggi 56 px; item aktif berupa ubin `--surface` dengan bayangan kartu. Kolom Leaderboard lebih lebar supaya labelnya satu baris di 360 px. Hanya memakai `useAuth`, tanpa Firestore; slot akun dikosongkan sampai status login diketahui |
 | `Toast` | info, sukses, error | |
 
 ## 8. Gerak

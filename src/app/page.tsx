@@ -8,6 +8,9 @@ import { ThemePicker } from "@/components/game/theme-picker";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
+const FOOTER_LINK =
+  "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-ink underline decoration-1 underline-offset-4 hover:decoration-2";
+
 /** Home. Static: it waits for neither the speech model nor Firebase. */
 export default function Home() {
   return (
@@ -61,6 +64,14 @@ export default function Home() {
           <ThemePicker />
         </section>
       </div>
+      <footer className="relative flex justify-center gap-2 px-5 pb-8">
+        <Link href="/tentang" className={FOOTER_LINK}>
+          Tentang
+        </Link>
+        <Link href="/privasi" className={FOOTER_LINK}>
+          Privasi
+        </Link>
+      </footer>
     </main>
   );
 }
