@@ -109,13 +109,16 @@ dalam huruf latin beserta artinya.
 | Aksi | Aturan |
 |---|---|
 | Ganti nickname | 3–20 karakter (huruf, angka, spasi, `_`), unik tanpa membedakan huruf besar/kecil, lolos filter kata kasar. **Sekali per 7 hari.** Nickname pertama saat daftar tidak dihitung. |
-| Ganti foto | JPG/PNG/WebP, dikecilkan di browser menjadi 256×256 WebP. **Sekali per 7 hari**, dihitung terpisah dari nickname. Menghapus foto (kembali ke avatar default) juga dihitung sebagai penggantian. |
+| Ganti foto | JPG/PNG/WebP, dikecilkan di browser menjadi 256×256 WebP (JPEG di browser yang tidak bisa membuat WebP, misalnya Safari), paling besar 80 KB. Pratinjau dulu, baru dipasang setelah dikonfirmasi. **Sekali per 7 hari**, dihitung terpisah dari nickname. Menghapus foto (kembali ke avatar default) juga dihitung sebagai penggantian. |
 | Ganti password | Hanya untuk akun email. Wajib memasukkan password lama dulu. Tidak dibatasi. |
 | Sembunyikan dari leaderboard | Saklar, bisa diubah kapan saja |
 | Tema | Lihat 4.8 |
 | Hapus akun | Wajib mengetik "HAPUS" dan masuk ulang dulu. Semua data (profil, progres, nickname, leaderboard) dihapus permanen. Diperlukan untuk memenuhi UU PDP. |
 
-Foto profil hanya tampil di halaman profil dan HUD milik pemain sendiri, tidak di leaderboard.
+Foto profil hanya tampil di halaman profil milik pemain sendiri, tidak di leaderboard.
+
+Halaman `/profil` hanya untuk pemain terdaftar; tamu yang membukanya diarahkan ke `/daftar`. Keluar dan hapus akun
+membawa pemain ke beranda sebagai tamu baru; setelah hapus akun, beranda menampilkan "Akunmu sudah dihapus." sekali.
 Tidak ada batasan umur.
 
 Kalau masih dalam masa tunggu, tombolnya mati dan muncul keterangan "Bisa diganti lagi pada Senin, 21 Des 2026".

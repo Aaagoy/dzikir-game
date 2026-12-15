@@ -53,6 +53,9 @@ export const NICKNAME_INVALID_MESSAGE = {
   BLOCKED: "Nickname ini tidak bisa dipakai.",
 } as const;
 
+/** `AVATAR_INVALID` message: the photo is not a WebP or JPEG data URL of at most 80 KB. */
+export const AVATAR_INVALID_MESSAGE = "Foto harus berformat WebP atau JPEG dan paling besar 80 KB.";
+
 /** `COOLDOWN` (429) for a nickname or avatar change refused until `availableAt` (ARCHITECTURE §6). */
 export function cooldownError(availableAt: Date): Response {
   return apiError("COOLDOWN", `Bisa diganti lagi pada ${formatWibLongDate(availableAt)}.`, {

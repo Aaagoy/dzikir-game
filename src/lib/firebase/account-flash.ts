@@ -6,7 +6,7 @@
 
 import type { AccountDeps, AccountResult } from "./account";
 
-export type AccountFlash = { kind: "success" | "error"; message: string };
+export type AccountFlash = { kind: "success" | "error" | "info"; message: string };
 
 const KEY = "jariyah:account-flash";
 
@@ -18,7 +18,7 @@ let memory: AccountFlash | null = null;
 function isFlash(value: unknown): value is AccountFlash {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
-  return (v.kind === "success" || v.kind === "error") && typeof v.message === "string";
+  return (v.kind === "success" || v.kind === "error" || v.kind === "info") && typeof v.message === "string";
 }
 
 export function setAccountFlash(flash: AccountFlash): void {

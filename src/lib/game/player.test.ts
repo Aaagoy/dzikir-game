@@ -44,6 +44,15 @@ describe("toPlayerView", () => {
     expect(toPlayerView({ levels: { "2": {}, abc: {} } }, true).completedIds).toEqual([2]);
   });
 
+  it("accepts a WebP or JPEG photo and drops anything else", () => {
+    const jpeg = "data:image/jpeg;base64,/9j/4AAQ";
+    const webp = "data:image/webp;base64,UklGRg==";
+    expect(toPlayerView({ avatar: jpeg }, false).avatar).toBe(jpeg);
+    expect(toPlayerView({ avatar: webp }, false).avatar).toBe(webp);
+    expect(toPlayerView({ avatar: "data:image/png;base64,iVBORw0K" }, false).avatar).toBeNull();
+    expect(toPlayerView({ avatar: "https://contoh.test/a.jpg" }, false).avatar).toBeNull();
+  });
+
   it("reads the profile fields", () => {
     const changed = new Date("2026-12-10T03:00:00.000Z");
     const avatarAt = new Date("2026-12-11T03:00:00.000Z");

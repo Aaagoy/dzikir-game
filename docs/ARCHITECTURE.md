@@ -65,7 +65,9 @@ src/
     main/[levelId]/play-screen.tsx  Client: useReducer(playReducer) + satu RecognizerClient; fase reducer -> start/stop
                                     pengenal suara dan POST /api/runs, /api/runs/{runId}/complete
     leaderboard/page.tsx
-    profil/page.tsx
+    profil/page.tsx                 Profil (merender profil/profile-screen.tsx); tamu diarahkan ke /daftar
+    profil/profile-screen.tsx       Client: foto, nickname (CooldownButton), statistik, sembunyi dari leaderboard, tema,
+                                    password (hanya provider password), keluar, hapus akun dalam <dialog> (ketik HAPUS)
     masuk/page.tsx                  Masuk (juga dipakai untuk merge)
     daftar/page.tsx                 Daftar (upgrade tamu: nickname + email/password atau Google)
     masuk/page.tsx                  Masuk (email/password atau Google; progres tamu digabung)
@@ -101,12 +103,16 @@ src/
                                     status loading/error
     firebase/password-reset.ts      sendReset() + useResetDeps(): hanya Auth (tanpa usePlayer/Firestore)
     firebase/account-flash.ts       stepAfterAccount(): hasil alur akun -> langkah berikutnya; pesan sekali tampil
-                                    untuk peta (sessionStorage)
+                                    untuk peta atau beranda (sessionStorage); jenis success, error, info
+    firebase/use-account-flash.ts   useAccountFlash(): ambil pesan sekali tampil itu (peta, beranda setelah hapus akun)
+    profile/avatar-compress.ts      compressAvatar(): crop tengah -> 256×256 WebP (JPEG kalau browser tidak bisa WebP),
+                                    kualitas 0,85 turun 0,1 sampai ≤ 80 KB
     api/auth.ts                     verifyRequest(): ambil & verifikasi ID token -> { uid, isGuest, authTime }
     api/leaderboard-doc.ts          leaderboardDocFor(): isi leaderboard/{uid} atau null (dipakai semua penulis)
     api/merge-ticket.ts             Tipe MergeTicket dan masa berlaku 10 menit
     api/client.ts                   apiPost() / apiGet(): ke /api/* dengan ID token, gagal jaringan -> kode NETWORK
-    api/errors.ts                   Bentuk error API seragam, cooldownError() untuk COOLDOWN
+    api/errors.ts                   Bentuk error API seragam, cooldownError() untuk COOLDOWN, pesan NICKNAME_INVALID dan
+                                    AVATAR_INVALID
     game/streak.ts                  Fungsi murni: hitung streak
     game/play-machine.ts            Reducer murni layar main
     game/level-nodes.ts             Status tiap level di peta
@@ -119,6 +125,7 @@ src/
     game/merge.ts                   Gabungkan progres tamu ke akun
     time/wib.ts                     Tanggal WIB dari Date server
     time/use-wib-today.ts           useWibToday(): tanggal WIB perangkat untuk tampilan, dibaca ulang tiap 60 detik
+    time/use-now-minute.ts          useNowMinute(): jam perangkat (dibulatkan ke menit) untuk tampilan jeda 7 hari
     speech/recorder.ts              getUserMedia + AudioWorklet
     speech/engine-client.ts         Pembungkus komunikasi dengan worker
     speech/model-cache.ts           Unduh + simpan model di Cache Storage
@@ -202,7 +209,7 @@ Aturan:
 | `nickname` | string \| null | null untuk tamu |
 | `nicknameLower` | string \| null | |
 | `nicknameChangedAt` | Timestamp \| null | null = belum pernah ganti (nickname pertama tidak dihitung) |
-| `avatar` | string \| null | data URL WebP 256×256, maks 80 KB |
+| `avatar` | string \| null | data URL WebP 256×256 (JPEG kalau browser tidak bisa membuat WebP, misalnya Safari), maks 80 KB |
 | `avatarChangedAt` | Timestamp \| null | |
 | `theme` | `"auto" \| "fajar" \| "malam" \| "arcade"` | |
 | `hideFromLeaderboard` | bool | |
@@ -272,7 +279,7 @@ Semua endpoint:
   | `COOLDOWN` | 429 | nickname atau foto diganti sebelum 7 × 24 jam; `availableAt` (ISO) diisi, pesan "Bisa diganti lagi pada {tanggal}." dengan `formatWibLongDate` |
   | `NICKNAME_TAKEN` | 409 | nickname (tanpa beda huruf besar/kecil) sudah dipakai pemain lain |
   | `NICKNAME_INVALID` | 400 | `validateNickname` gagal: format ("Nickname 3–20 karakter: huruf, angka, spasi, atau _.") atau kata kasar ("Nickname ini tidak bisa dipakai.") |
-  | `AVATAR_INVALID` | 400 | foto bukan data URL WebP atau lebih dari 80 KB |
+  | `AVATAR_INVALID` | 400 | foto bukan data URL WebP atau JPEG (dicek dari isi file, bukan hanya label) atau lebih dari 80 KB: "Foto harus berformat WebP atau JPEG dan paling besar 80 KB." |
   | `MERGE_TICKET_INVALID` | 400 | tiket merge tidak ada, sudah dipakai, kedaluwarsa, milik pemanggil sendiri, atau tamunya sudah bukan anonim |
   | `REAUTH_REQUIRED` | 401 | hapus akun dengan token yang masuknya (`auth_time`) lebih dari 5 menit lalu |
   | `NOT_REGISTERED` | 403 | token tamu memanggil endpoint khusus pemain terdaftar |
@@ -447,15 +454,23 @@ Contoh lain: akun lama terakhir aktif 3 hari lalu + tamu hari ini → streak 1, 
 | Endpoint | Validasi | Efek |
 |---|---|---|
 | `POST /api/profile/nickname {nickname}` | terdaftar (tamu → `NOT_REGISTERED`); sudah punya nickname (belum → `INVALID_REQUEST` "Lengkapi profil dulu."); `validateNickname` (3–20, `[A-Za-z0-9 _]`, trim, spasi ganda dirapikan, filter kata kasar) → `NICKNAME_INVALID`; `canChange(nicknameChangedAt, now)` gagal → `COOLDOWN` dengan `availableAt`; dipakai pemain lain → `NICKNAME_TAKEN` | Satu transaksi: hapus `nicknames/{lama}` (kalau key-nya berubah dan masih milik pemain ini), buat `nicknames/{baru}`, perbarui user + leaderboard (`leaderboardDocFor`), `nicknameChangedAt = now`. Ganti huruf besar/kecil saja dihitung sebagai penggantian (key tetap). Mengirim nickname yang sama persis tidak mengubah apa pun (aman diulang). Respons `{ nickname, nextChangeAt }` (ISO). |
-| `POST /api/profile/avatar {avatar \| null}` | terdaftar (tamu → `NOT_REGISTERED`); diawali `data:image/webp;base64,`, base64 valid, hasil decode ≤ 80 × 1024 byte, dan berkepala WebP (`RIFF....WEBP`), selain itu `AVATAR_INVALID`; cooldown 7 hari dari `avatarChangedAt` | Perbarui `avatar`, `avatarChangedAt = now`. `null` = hapus foto, juga dihitung sebagai penggantian. Mengirim nilai yang sama dengan yang tersimpan tidak mengubah apa pun. Foto **tidak pernah** ditulis ke leaderboard. Respons `{ nextChangeAt }` (ISO). |
+| `POST /api/profile/avatar {avatar \| null}` | terdaftar (tamu → `NOT_REGISTERED`); diawali `data:image/webp;base64,` atau `data:image/jpeg;base64,`, base64 valid, hasil decode ≤ 80 × 1024 byte, dan kepala file cocok dengan labelnya (WebP `RIFF....WEBP`, JPEG `FF D8 FF`), selain itu `AVATAR_INVALID`; cooldown 7 hari dari `avatarChangedAt` | Perbarui `avatar`, `avatarChangedAt = now`. `null` = hapus foto, juga dihitung sebagai penggantian. Mengirim nilai yang sama dengan yang tersimpan tidak mengubah apa pun. Foto **tidak pernah** ditulis ke leaderboard. Respons `{ nextChangeAt }` (ISO). |
 | `POST /api/profile/settings {theme?, hideFromLeaderboard?}` | minimal satu field; `theme` ∈ `auto \| fajar \| malam \| arcade`; `hideFromLeaderboard` boolean; tema boleh untuk tamu, tamu yang mengirim `hideFromLeaderboard` → `NOT_REGISTERED` | Satu transaksi (dokumen user dibuat malas kalau belum ada). Sembunyi = hapus `leaderboard/{uid}`; tidak sembunyi = buat lagi lewat `leaderboardDocFor`. Respons `{ theme, hideFromLeaderboard }`. |
 | `POST /api/account/delete {confirm: "HAPUS"}` | terdaftar (tamu → `NOT_REGISTERED`); `confirm` harus persis `"HAPUS"` (selain itu `INVALID_REQUEST`); token baru: `now − auth_time ≤ 5 menit`, selain itu `REAUTH_REQUIRED` tanpa menghapus apa pun | Satu transaksi: hapus `users/{uid}`, `nicknames/{lower}` (hanya kalau masih milik pemain ini), dan `leaderboard/{uid}`. Setelah itu `admin.auth().deleteUser(uid)`; user yang sudah tidak ada dianggap berhasil, galat lain → `INTERNAL` dan klien boleh mengulang. Respons `{ "deleted": true }`. Klien kembali menjadi tamu baru. |
 
-Ganti password tidak lewat API: klien memanggil `reauthenticateWithCredential` lalu `updatePassword`. Hanya tampil
-kalau akun punya provider `password`.
+Ganti password tidak lewat API: klien memanggil `reauthenticateWithCredential` (password lama), `updatePassword`, lalu
+`reauthenticateWithCredential` sekali lagi dengan password baru. Langkah terakhir perlu karena `updatePassword` mencabut
+token dari login sebelum waktu itu; kalau masuk ulang tadi jatuh di detik sebelumnya, semua token berikutnya dianggap
+dicabut di tempat yang memeriksa pencabutan (firebase-admin selalu memeriksanya di emulator), sehingga API menjawab
+`UNAUTHENTICATED`. Kalau langkah terakhir gagal, password tetap sudah berganti. Hanya tampil kalau akun punya provider
+`password`.
 
-Kompresi foto di klien: `createImageBitmap` → crop tengah (persegi) → canvas 256×256 → `toBlob("image/webp", q)`.
-Turunkan `q` dari 0.85 sampai ukurannya ≤ 80 KB.
+Kompresi foto di klien (`src/lib/profile/avatar-compress.ts`): hanya JPG/PNG/WebP, lalu `createImageBitmap` → crop
+tengah (persegi) → canvas 256×256 → `toBlob("image/webp", q)`. `q` mulai 0.85 lalu turun 0.1 sampai paling rendah 0.35,
+sampai ukurannya ≤ 80 KB; kalau tetap terlalu besar, foto ditolak dengan pesan. Kalau browser mengembalikan jenis lain
+untuk WebP (Safari memberi PNG), langkah yang sama diulang dengan `image/jpeg` (latar putih untuk bagian transparan).
+Foto hasil kompresi ditampilkan sebagai pratinjau dulu dan baru dikirim setelah pemain menekan "Pasang foto", karena
+penggantian memulai jeda 7 hari. Menghapus foto juga meminta konfirmasi sekali.
 
 Fungsi murni `cooldown.ts`: `canChange(lastChangedAt, now) → { ok, availableAt }`, dengan jarak 7 × 24 jam.
 

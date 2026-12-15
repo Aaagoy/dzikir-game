@@ -295,6 +295,14 @@ export async function changePassword(
   } catch (err) {
     return authFail(err);
   }
+  try {
+    // The update revokes tokens from sign-ins before it. When the reauth above fell in an earlier second, every later
+    // token counts as revoked where revocation is checked (always with the emulator's firebase-admin), so the API
+    // would answer UNAUTHENTICATED. A fresh sign-in with the new password moves `auth_time` past that point.
+    await deps.fns.reauthenticateWithCredential(user, deps.fns.EmailAuthProvider.credential(user.email, newPassword));
+  } catch {
+    // The password is changed either way; a later sign-in fixes the session.
+  }
   return { kind: "ok" };
 }
 

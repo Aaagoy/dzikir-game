@@ -79,6 +79,15 @@ function webp(size: number): string {
   return `data:image/webp;base64,${bytes.toString("base64")}`;
 }
 
+/** A data URL whose bytes start like a real JPEG file (SOI marker FF D8 FF) and are exactly `size` bytes long. */
+function jpeg(size: number): string {
+  const bytes = Buffer.alloc(size, 7);
+  bytes.set([0xff, 0xd8, 0xff, 0xe0], 0);
+  return `data:image/jpeg;base64,${bytes.toString("base64")}`;
+}
+
+const AVATAR_INVALID = { code: "AVATAR_INVALID", message: "Foto harus berformat WebP atau JPEG dan paling besar 80 KB." };
+
 beforeEach(async () => {
   await clearFirestore();
 });
@@ -201,7 +210,7 @@ describe("POST /api/profile/nickname", () => {
 describe("POST /api/profile/avatar", () => {
   it("avatar: non-webp or > 80 KB is AVATAR_INVALID", async () => {
     const { uid, idToken } = await registered("Zahra");
-    const expected = { code: "AVATAR_INVALID", message: "Foto harus berformat WebP dan paling besar 80 KB." };
+    const expected = AVATAR_INVALID;
     const png = `data:image/png;base64,${Buffer.from("not a webp").toString("base64")}`;
     const fakeWebp = `data:image/webp;base64,${Buffer.alloc(64, 1).toString("base64")}`;
 
@@ -228,6 +237,27 @@ describe("POST /api/profile/avatar", () => {
     const user = await readUser(uid);
     expect(user?.avatar).toBe(max);
     expect(user?.avatarChangedAt?.toMillis()).toBe(T0.getTime());
+  });
+
+  it("avatar: JPEG accepted (Safari cannot make WebP), a fake or oversized JPEG is AVATAR_INVALID", async () => {
+    const { uid, idToken } = await registered("Zahra");
+    const fakeJpeg = `data:image/jpeg;base64,${Buffer.alloc(64, 1).toString("base64")}`;
+    // A real WebP file labelled as JPEG, and a JPEG labelled as WebP: the signature must match the label.
+    const webpAsJpeg = webp(200).replace("data:image/webp;", "data:image/jpeg;");
+    const jpegAsWebp = jpeg(200).replace("data:image/jpeg;", "data:image/webp;");
+
+    for (const avatar of [fakeJpeg, webpAsJpeg, jpegAsWebp, jpeg(80 * 1024 + 1), "data:image/jpeg;base64,"]) {
+      const res = await setAvatar(idToken, avatar);
+      expect(res.status).toBe(400);
+      expect(await errorOf(res)).toEqual(AVATAR_INVALID);
+    }
+    expect((await readUser(uid))?.avatar).toBeNull();
+
+    const max = jpeg(80 * 1024);
+    const ok = await setAvatar(idToken, max);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ nextChangeAt: at(WEEK).toISOString() });
+    expect((await readUser(uid))?.avatar).toBe(max);
   });
 
   it("avatar: null removal counts for cooldown", async () => {

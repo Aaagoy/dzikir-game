@@ -96,6 +96,8 @@ function AvailabilityHint({ status }: { status: Availability }) {
 }
 
 type NicknameFieldProps = {
+  /** Defaults to "Nickname". */
+  label?: string;
   value: string;
   onChange(value: string): void;
   error?: string | null;
@@ -103,12 +105,12 @@ type NicknameFieldProps = {
 };
 
 /** The nickname input with the rule and a live availability hint. An error replaces the availability hint. */
-export function NicknameField({ value, onChange, error, ref }: NicknameFieldProps) {
+export function NicknameField({ label = "Nickname", value, onChange, error, ref }: NicknameFieldProps) {
   const status = useNicknameAvailability(value);
   return (
     <TextField
       ref={ref}
-      label="Nickname"
+      label={label}
       name="nickname"
       autoComplete="nickname"
       autoCapitalize="words"

@@ -1,7 +1,7 @@
 import { LoaderCircle } from "lucide-react";
 import type { ButtonHTMLAttributes, MouseEvent, Ref } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const BASE =
   "inline-flex min-h-11 min-w-11 select-none items-center whitespace-nowrap justify-center gap-2 rounded-control border-(length:--border-width) px-5 py-2 text-base font-semibold transition-[filter,transform,box-shadow] duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55";
@@ -10,6 +10,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "border-transparent bg-accent text-on-accent hover:brightness-95 theme-arcade:border-surface-border",
   secondary: "border-surface-border bg-surface text-ink hover:brightness-97",
   ghost: "border-transparent bg-transparent text-ink hover:bg-surface/60",
+  // Only for the final, irreversible step of a destructive flow (for example "Hapus akun permanen").
+  danger: "border-transparent bg-danger text-surface hover:brightness-95 theme-arcade:border-surface-border",
 };
 
 // Arcade (DESIGN-SYSTEM §5, §7): a hard box shadow that the button "drops onto" while pressed. A loading button

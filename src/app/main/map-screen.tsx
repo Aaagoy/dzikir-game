@@ -10,8 +10,8 @@ import { LevelMap } from "@/components/game/level-map";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
-import { takeAccountFlash, type AccountFlash } from "@/lib/firebase/account-flash";
 import { useAuth } from "@/lib/firebase/auth-provider";
+import { useAccountFlash } from "@/lib/firebase/use-account-flash";
 import { usePlayer } from "@/lib/firebase/use-player";
 import { displayStreak, streakAtRisk } from "@/lib/game/streak";
 import { useApplyAccountTheme } from "@/lib/theme/use-account-theme";
@@ -28,31 +28,11 @@ export function MapScreen() {
   const today = useWibToday();
   const [funfactLevel, setFunfactLevel] = useState<Level | null>(null);
   // A one-time message from an account page ("Progres tamu digabung ke akunmu"), read once per visit to the map.
-  const [flash, setFlash] = useState<AccountFlash | null>(null);
+  const [flash, dismissFlash] = useAccountFlash();
 
-  // The message just taken from the store, kept only until the current task ends: Strict Mode's extra cleanup and
-  // re-run happen synchronously in the same commit, so the re-run restores it from here; a later show (Activity) finds
-  // it gone, so the message appears once.
-  const justTaken = useRef<AccountFlash | null>(null);
-
-  // Next keeps a left page in <Activity mode="hidden">: forget the open funfact and the message so neither is shown
-  // again on return.
+  // Next keeps a left page in <Activity mode="hidden">: forget the open funfact so it is not shown again on return.
   useLayoutEffect(() => {
-    return () => {
-      setFunfactLevel(null);
-      setFlash(null);
-    };
-  }, []);
-
-  // Effects run again each time the page shows, so a message left by an account page is picked up then.
-  useEffect(() => {
-    const next = takeAccountFlash() ?? justTaken.current; // sessionStorage: browser only, so read after hydration
-    if (!next) return;
-    justTaken.current = next;
-    queueMicrotask(() => {
-      justTaken.current = null;
-    });
-    setFlash(next);
+    return () => setFunfactLevel(null);
   }, []);
 
   const streak = player && today ? displayStreak(player.streak, today) : undefined;
@@ -63,7 +43,7 @@ export function MapScreen() {
       <HUD title="Peta level" backHref="/" streak={streak} />
       <div className="flex flex-1 flex-col gap-5 px-4 pt-2 pb-10">
         {flash && (
-          <Toast kind={flash.kind} onClose={() => setFlash(null)}>
+          <Toast kind={flash.kind} onClose={dismissFlash}>
             {flash.message}
           </Toast>
         )}

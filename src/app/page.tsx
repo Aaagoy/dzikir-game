@@ -1,5 +1,6 @@
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { AccountFlashToast } from "@/components/game/account-flash-toast";
 import { Character } from "@/components/game/character";
 import { FinishMarker } from "@/components/game/finish-marker";
 import { SkyDecor } from "@/components/game/sky-decor";
@@ -12,6 +13,7 @@ export default function Home() {
   return (
     <main className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <SkyDecor />
+      <AccountFlashToast />
       <div className="relative flex flex-1 flex-col gap-12 px-5 pt-20 pb-12">
         <section className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">

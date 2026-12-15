@@ -352,13 +352,29 @@ describe("sendReset", () => {
 });
 
 describe("changePassword", () => {
-  it("reauthenticates with the old password, then updates", async () => {
+  it("reauthenticates with the old password, updates, then signs in again with the new one", async () => {
     const { deps, fns, auth } = makeDeps();
     auth.currentUser = user("member", false, "m@contoh.id");
     await expect(changePassword("lama12345", "baru12345", deps)).resolves.toEqual({ kind: "ok" });
-    expect(fns.EmailAuthProvider.credential).toHaveBeenCalledWith("m@contoh.id", "lama12345");
+    expect(fns.EmailAuthProvider.credential).toHaveBeenNthCalledWith(1, "m@contoh.id", "lama12345");
     expect(fns.updatePassword).toHaveBeenCalledWith(auth.currentUser, "baru12345");
-    expect(calls).toEqual(["reauthenticateWithCredential", "updatePassword"]);
+    // The update revokes tokens from sign-ins before it (the emulator's firebase-admin always checks this): a fresh
+    // sign-in with the new password keeps the API calls that follow working.
+    expect(fns.EmailAuthProvider.credential).toHaveBeenNthCalledWith(2, "m@contoh.id", "baru12345");
+    expect(calls).toEqual(["reauthenticateWithCredential", "updatePassword", "reauthenticateWithCredential"]);
+  });
+
+  it("a failed sign-in after the update still reports the change as done", async () => {
+    const { deps, fns, auth } = makeDeps();
+    auth.currentUser = user("member", false, "m@contoh.id");
+    fns.reauthenticateWithCredential
+      .mockImplementationOnce(async () => {
+        calls.push("reauthenticateWithCredential");
+        return { user: auth.currentUser };
+      })
+      .mockRejectedValueOnce(authError("auth/network-request-failed"));
+    await expect(changePassword("lama12345", "baru12345", deps)).resolves.toEqual({ kind: "ok" });
+    expect(fns.updatePassword).toHaveBeenCalledTimes(1);
   });
 
   it("rejects a new password under 8 characters without calling Firebase", async () => {

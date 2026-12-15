@@ -8,7 +8,7 @@ export type PlayerView = {
   isGuest: boolean;
   /** Null for guests and for registered players who still have to complete their profile. */
   nickname: string | null;
-  /** WebP data URL, shown only on the player's own profile and HUD (never on the leaderboard). */
+  /** WebP or JPEG data URL, shown only on the player's own profile (never on the leaderboard). */
   avatar: string | null;
   hideFromLeaderboard: boolean;
   theme: ThemePref;
@@ -17,7 +17,12 @@ export type PlayerView = {
   avatarChangedAt: Date | null;
 };
 
-const AVATAR_PREFIX = "data:image/webp;base64,";
+/** Photo formats the server accepts (WebP, or JPEG where the browser cannot encode WebP). */
+const AVATAR_PREFIXES = ["data:image/webp;base64,", "data:image/jpeg;base64,"];
+
+function toAvatar(value: unknown): string | null {
+  return typeof value === "string" && AVATAR_PREFIXES.some((prefix) => value.startsWith(prefix)) ? value : null;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -65,7 +70,7 @@ export function toPlayerView(doc: Record<string, unknown> | undefined, isGuest: 
     totalReadings: nonNegativeInt(doc?.totalReadings) ?? 0,
     isGuest,
     nickname: typeof doc?.nickname === "string" && doc.nickname.length > 0 ? doc.nickname : null,
-    avatar: typeof doc?.avatar === "string" && doc.avatar.startsWith(AVATAR_PREFIX) ? doc.avatar : null,
+    avatar: toAvatar(doc?.avatar),
     hideFromLeaderboard: doc?.hideFromLeaderboard === true,
     theme: isThemePref(doc?.theme) ? doc.theme : "auto",
     nicknameChangedAt: timestampOrNull(doc?.nicknameChangedAt),

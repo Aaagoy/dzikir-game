@@ -115,7 +115,7 @@ bukan hiasan umum.
 
 | Komponen | Keadaan / varian | Catatan |
 |---|---|---|
-| `Button` | primary (accent), secondary (surface), ghost; disabled; loading | Arcade: sudut 0, border 3 px, bayangan kotak yang "turun" saat ditekan. Loading memakai `aria-disabled` + `aria-busy` (bukan `disabled`), jadi fokus tidak hilang dan klik/Enter diabaikan |
+| `Button` | primary (accent), secondary (surface), ghost, danger (`--danger`, teks `--surface`; hanya untuk langkah terakhir yang tidak bisa dibatalkan, misalnya "Hapus akun permanen"); disabled; loading | Arcade: sudut 0, border 3 px, bayangan kotak yang "turun" saat ditekan. Loading memakai `aria-disabled` + `aria-busy` (bukan `disabled`), jadi fokus tidak hilang dan klik/Enter diabaikan |
 | `Card` | default, highlighted | |
 | `TextField` | normal, hint, error | Label selalu terlihat. Galat di bawah field (`role="alert"`, ditautkan lewat `aria-describedby` sebelum hint), `aria-invalid`, border `--danger`. Hanya di atas `--surface`. Tinggi minimal 44 px. Border input memakai `--ink-muted` di semua tema, karena `--surface-border` (hitam) hampir tidak terlihat di atas surface Arcade malam |
 | `HUD` | dengan/tanpa streak | Streak memakai ikon api SVG, bukan emoji |
@@ -128,8 +128,8 @@ bukan hiasan umum.
 | `FunfactCard` | normal, dengan catatan "target game" | Isi: judul, faedah, rujukan (kecil), tombol lanjut/ulangi |
 | `TrialGate` | ajakan daftar setelah Lv 3 / di Lv 4 | "Progres kamu ikut tersimpan" |
 | `ThemePicker` | 4 pilihan dengan pratinjau mini | Tamu juga bisa |
-| `Avatar` | foto, default (inisial di atas warna tema) | |
-| `CooldownButton` | aktif, terkunci + tanggal tersedia | |
+| `Avatar` | foto, default (inisial di atas warna tema) | Inisial = huruf pertama nickname, `--on-accent` di atas `--accent`; tanpa nickname: ikon orang. Bentuk ikut `--radius-control` (bulat di Fajar, sudut membulat di Malam, kotak di Arcade). Foto memakai `alt="Foto profil {nickname}"`, inisial `aria-hidden` karena nickname selalu tampil di sebelahnya. Foto hanya untuk profil milik sendiri |
+| `CooldownButton` | aktif, terkunci + tanggal tersedia | Terkunci: `aria-disabled` (tetap bisa difokus, klik diabaikan) dan di bawahnya "Bisa diganti lagi pada {tanggal}" yang ditautkan lewat `aria-describedby`. Kalau server menjawab `COOLDOWN`, pesan server yang dipakai |
 | `LeaderboardRow` | biasa, "kamu", top 3 | |
 | `Toast` | info, sukses, error | |
 
