@@ -3,7 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { CompleteProfileForm } from "@/app/lengkapi-profil/complete-profile-form";
-import { AccountRedirecting, emailError, fieldForMessage, FormError, OrDivider, SkyLink } from "@/components/game/account-form-parts";
+import {
+  AccountRedirecting,
+  emailError,
+  fieldForMessage,
+  FormError,
+  GoogleMark,
+  OrDivider,
+  SkyLink,
+} from "@/components/game/account-form-parts";
 import { NicknameField, nicknameFormatError } from "@/components/game/nickname-field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -205,6 +213,7 @@ export function RegisterForm() {
             loading={busy === "google"}
             disabled={busy === "email"}
           >
+            {busy !== "google" && <GoogleMark />}
             Daftar dengan Google
           </Button>
           <p className="text-sm text-ink-muted">Dengan Google, cukup isi nickname di atas.</p>

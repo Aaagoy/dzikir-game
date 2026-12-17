@@ -6,14 +6,13 @@ import { buttonClasses } from "@/components/ui/button";
 import { useAuth } from "@/lib/firebase/auth-provider";
 
 /**
- * The account links in the home page's top bar: "Masuk" and "Daftar" for a guest (every first visitor is one), "Profil"
- * for a registered player. Until the sign-in state is known the space is held empty, so the links appear without
- * pushing anything. Reads `useAuth` only: the home page stays free of Firestore.
+ * The account links in the home page's top bar: "Masuk" and "Daftar" for a guest, "Profil" for a registered player.
+ * They show at once: a first visit waits on a network round trip for its guest sign-in, so the guest links (what most
+ * visitors need) stand until a registered player is known. Reads `useAuth` only: the home page stays free of Firestore.
  */
 export function HomeAccountLinks() {
   const { ready, isGuest } = useAuth();
-  if (!ready) return <span aria-hidden="true" className="block h-11 w-44" />;
-  if (!isGuest) {
+  if (ready && !isGuest) {
     return (
       <Link href="/profil" className={buttonClasses("secondary", "px-4")}>
         <UserRound aria-hidden="true" className="size-5" />

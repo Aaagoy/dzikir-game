@@ -19,7 +19,7 @@ export function HUD({ title, backHref, streak, nav }: HUDProps) {
       >
         <ArrowLeft aria-hidden="true" className="size-6" />
       </Link>
-      <h1 className="line-clamp-2 min-w-0 flex-1 text-base leading-snug font-bold text-ink theme-arcade:font-pixel theme-arcade:text-sm lg:text-xl theme-arcade:lg:text-base">
+      <h1 className="line-clamp-2 min-w-0 flex-1 text-base leading-snug font-bold text-ink theme-arcade:font-pixel theme-arcade:text-sm lg:text-2xl theme-arcade:lg:text-lg">
         {title}
       </h1>
       {nav && <div className="order-last mt-2 basis-full lg:order-none lg:mt-0 lg:basis-auto">{nav}</div>}

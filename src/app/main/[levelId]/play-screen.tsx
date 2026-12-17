@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +15,7 @@ import { FirstLoadNotice } from "@/components/game/first-load-notice";
 import { MicIndicator } from "@/components/game/mic-indicator";
 import { ProgressTrack } from "@/components/game/progress-track";
 import { SkyDecor } from "@/components/game/sky-decor";
+import { StartHint } from "@/components/game/start-hint";
 import { TrialGate } from "@/components/game/trial-gate";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,7 +34,7 @@ import {
   type PlayEvent,
   type PlayState,
 } from "@/lib/game/play-machine";
-import { displayStreak } from "@/lib/game/streak";
+import { badgeStreak } from "@/lib/game/streak";
 import { TRIAL_MAX_LEVEL } from "@/lib/game/unlock";
 import { MODEL_URL } from "@/lib/speech/config";
 import { createRecognizerWorker } from "@/lib/speech/create-worker";
@@ -42,6 +43,7 @@ import { isModelCached } from "@/lib/speech/model-cache";
 import type { FromWorker } from "@/lib/speech/protocol";
 import { createRecorder } from "@/lib/speech/recorder";
 import { checkSupport, type UnsupportedReason } from "@/lib/speech/support";
+import { useMicPermissionGranted } from "@/lib/speech/use-mic-permission";
 import { playFinishChime, prepareFinishChime, releaseFinishChime, useFinishSound } from "@/lib/sound/finish-chime";
 import { useWibToday } from "@/lib/time/use-wib-today";
 
@@ -67,8 +69,12 @@ const UNSUPPORTED_TEXT: Record<UnsupportedReason, string> = {
   "no-mic": "Browser ini belum didukung. Pakai Chrome atau Edge versi terbaru di komputer, atau Chrome di Android.",
 };
 
-const MIC_DENIED_TEXT =
-  "Mikrofon tidak diizinkan. Di komputer, klik ikon gembok di sebelah kiri alamat situs dan izinkan Mikrofon. Di Android, buka menu Chrome, Setelan, Setelan situs, Mikrofon. Lalu muat ulang halaman ini.";
+/** One line per device, so the steps can be followed one at a time. */
+const MIC_DENIED_LINES = [
+  "Di komputer: klik ikon gembok di sebelah kiri alamat situs, lalu izinkan Mikrofon.",
+  "Di Android: buka menu Chrome, Setelan, Setelan situs, Mikrofon.",
+  "Lalu tekan Muat ulang.",
+];
 
 /** Client-side code: no user, and signing in as a guest failed again (`getIdToken` threw `SignInError`). */
 const SIGN_IN_FAILED = "SIGN_IN_FAILED";
@@ -123,6 +129,7 @@ function PlayLevel({ level }: { level: Level }) {
   useApplyAccountTheme(player);
   const reduceMotion = useReducedMotion();
   const sound = useFinishSound();
+  const micGranted = useMicPermissionGranted();
   const [state, reactDispatch] = useReducer(playReducer, level, initialPlayState);
   const [mic, setMic] = useState<MicState>("idle");
   const [micStarting, setMicStarting] = useState(false);
@@ -306,7 +313,7 @@ function PlayLevel({ level }: { level: Level }) {
   }
 
   const today = useWibToday();
-  const streak = player && today ? displayStreak(player.streak, today) : undefined;
+  const streak = player && today ? badgeStreak(player.streak, today) : undefined;
   const header = <HUD title={`Lv ${level.id} · ${level.title}`} backHref="/main" streak={streak} />;
 
   if (level.id > TRIAL_MAX_LEVEL && (!ready || isGuest)) {
@@ -391,6 +398,8 @@ function PlayLevel({ level }: { level: Level }) {
 
             {loadingFirstTime && <FirstLoadNotice progress={download} />}
 
+            {state.phase === "ready" && <StartHint step={step} askMic={!micGranted} />}
+
             {(state.phase === "ready" || state.phase === "starting") && (
               <Button
                 variant="primary"
@@ -411,6 +420,12 @@ function PlayLevel({ level }: { level: Level }) {
                   <Button variant="secondary" onClick={onPause}>
                     <Pause aria-hidden="true" className="size-5" />
                     Jeda
+                  </Button>
+                ) : mic === "denied" ? (
+                  // Only a reload picks up a permission changed in the browser settings.
+                  <Button variant="primary" onClick={() => window.location.reload()}>
+                    <RotateCw aria-hidden="true" className="size-5" />
+                    Muat ulang
                   </Button>
                 ) : (
                   <Button variant="primary" onClick={onResume} loading={micStarting}>
@@ -559,7 +574,18 @@ function MicProblem({
   unsupported: UnsupportedReason | null;
   workerError: WorkerErrorCode | null;
 }) {
-  if (mic === "denied") return <Toast kind="error">{MIC_DENIED_TEXT}</Toast>;
+  if (mic === "denied") {
+    return (
+      <Toast kind="error">
+        <span className="block font-semibold">Mikrofon tidak diizinkan.</span>
+        {MIC_DENIED_LINES.map((line) => (
+          <span key={line} className="mt-1.5 block">
+            {line}
+          </span>
+        ))}
+      </Toast>
+    );
+  }
   if (mic === "mic-lost") return <Toast kind="error">Mikrofon terputus. Sambungkan lagi, lalu tekan Lanjut.</Toast>;
   if (mic === "unsupported") return <Toast kind="error">{UNSUPPORTED_TEXT[unsupported ?? "no-simd"]}</Toast>;
   if (mic === "error") {

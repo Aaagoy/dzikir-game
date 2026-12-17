@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { AccountRedirecting, emailError, fieldForMessage, FormError, OrDivider, SkyLink } from "@/components/game/account-form-parts";
+import {
+  AccountRedirecting,
+  emailError,
+  fieldForMessage,
+  FormError,
+  GoogleMark,
+  OrDivider,
+  SkyLink,
+} from "@/components/game/account-form-parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/text-field";
@@ -168,6 +176,7 @@ export function SignInForm() {
             loading={busy === "google"}
             disabled={busy === "email"}
           >
+            {busy !== "google" && <GoogleMark />}
             Masuk dengan Google
           </Button>
           {errors.google && <FormError>{errors.google}</FormError>}

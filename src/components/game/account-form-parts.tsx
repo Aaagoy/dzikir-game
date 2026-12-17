@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HUD } from "@/components/game/hud";
@@ -30,6 +31,11 @@ export function FormError({ children }: { children: ReactNode }) {
       {children}
     </p>
   );
+}
+
+/** Google's "G" on the Google buttons, in its own colours from a static file (brand mark, not a theme colour). */
+export function GoogleMark() {
+  return <Image src="/brand/google-g.svg" alt="" width={20} height={20} unoptimized className="size-5 shrink-0" />;
 }
 
 /** "atau" between the email form and the Google button. */

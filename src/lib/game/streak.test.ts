@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_STREAK, displayStreak, nextStreak, streakAtRisk, type Streak } from "./streak";
+import { EMPTY_STREAK, badgeStreak, displayStreak, nextStreak, streakAtRisk, type Streak } from "./streak";
 
 const TODAY = "2026-12-13";
 
@@ -48,5 +48,21 @@ describe("streakAtRisk", () => {
     expect(streakAtRisk({ current: 3, best: 3, since: "2026-12-11", lastActiveDate: TODAY }, TODAY)).toBe(false);
     expect(streakAtRisk({ current: 3, best: 3, since: "2026-12-09", lastActiveDate: "2026-12-11" }, TODAY)).toBe(false);
     expect(streakAtRisk(EMPTY_STREAK, TODAY)).toBe(false);
+  });
+});
+
+describe("badgeStreak", () => {
+  it("shows no badge before the first finished level", () => {
+    expect(badgeStreak(EMPTY_STREAK, "2026-12-13")).toBeUndefined();
+  });
+
+  it("shows the current streak once there is one", () => {
+    const s: Streak = { current: 3, best: 3, lastActiveDate: "2026-12-13", since: "2026-12-11" };
+    expect(badgeStreak(s, "2026-12-13")).toBe(3);
+  });
+
+  it("shows 0 for a streak that broke: the player has seen it grow before", () => {
+    const s: Streak = { current: 3, best: 5, lastActiveDate: "2026-12-10", since: "2026-12-08" };
+    expect(badgeStreak(s, "2026-12-13")).toBe(0);
   });
 });

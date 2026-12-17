@@ -14,7 +14,7 @@ import { Toast } from "@/components/ui/toast";
 import { useAuth } from "@/lib/firebase/auth-provider";
 import { useAccountFlash } from "@/lib/firebase/use-account-flash";
 import { usePlayer } from "@/lib/firebase/use-player";
-import { displayStreak, streakAtRisk } from "@/lib/game/streak";
+import { badgeStreak, streakAtRisk } from "@/lib/game/streak";
 import { useApplyAccountTheme } from "@/lib/theme/use-account-theme";
 import { useWibToday } from "@/lib/time/use-wib-today";
 
@@ -36,7 +36,7 @@ export function MapScreen() {
     return () => setFunfactLevel(null);
   }, []);
 
-  const streak = player && today ? displayStreak(player.streak, today) : undefined;
+  const streak = player && today ? badgeStreak(player.streak, today) : undefined;
   const atRisk = player && today ? streakAtRisk(player.streak, today) : false;
 
   return (

@@ -35,9 +35,16 @@ dalam huruf latin beserta artinya.
 
 ### 4.1 Main level (inti game)
 
-1. Pemain membuka peta level. Level terbuka berurutan: level N terbuka setelah level N−1 selesai.
-2. Di layar level tampil lafal Arab (besar), latin, arti, target bacaan, dan karakter di ujung kiri lintasan.
-3. Pemain menekan **Mulai**. Browser meminta izin mikrofon (sekali saja). Kalau model suara belum ada di cache,
+1. Pemain membuka peta level. Level terbuka berurutan: level N terbuka setelah level N−1 selesai. Di atas peta ada
+   kartu ke level berikutnya ("Mulai dari sini" sebelum finis pertama, lalu "Lanjut main"); tamu yang sudah
+   menyelesaikan Lv 1–3 mendapat ajakan daftar di tempat itu. Level setelah masa coba tampil untuk tamu sebagai judul
+   saja, dengan satu tombol "Daftar, buka N level" per bab.
+2. Di layar level tampil lafal Arab (besar), latin, arti, target bacaan, dan karakter di ujung kiri lintasan. Di atas
+   tombol Mulai ada petunjuk "Tekan Mulai, lalu baca dzikir di atas dengan suara, N kali" (atau "bagian demi bagian"
+   untuk bacaan panjang). Selama situs belum memegang izin mikrofon, ditambah catatan bahwa browser akan meminta izin
+   mikrofon dan suara diolah di perangkat, tidak dikirim ke mana pun.
+3. Pemain menekan **Mulai**. Browser meminta izin mikrofon (sekali saja). Kalau izin ditolak, layar menjelaskan
+   langkahnya per perangkat (satu baris per langkah) dan tombolnya menjadi "Muat ulang". Kalau model suara belum ada di cache,
    level langsung dimulai dan model dimuat dulu. Selama itu tampil catatan "Mohon bersabar" (pertama kali main butuh
    waktu agak lama, berikutnya lebih cepat) dengan garis progres. Ukuran unduhan tidak ditampilkan dan tidak ada
    dialog konfirmasi (keputusan pemilik, 15 Desember 2026).
@@ -94,7 +101,8 @@ dalam huruf latin beserta artinya.
 - Satu **hari aktif** = minimal satu level selesai (termasuk mengulang) pada tanggal itu menurut **WIB**.
 - Kalau terakhir aktif kemarin, streak +1. Kalau hari ini, streak tetap. Kalau lebih lama dari kemarin, streak kembali ke 1.
 - Tanggal dihitung dari **jam server**, bukan jam HP.
-- Ditampilkan sebagai 🔥 N hari di HUD dan profil, beserta "streak terbaik".
+- Ditampilkan sebagai 🔥 N hari di HUD dan profil, beserta "streak terbaik". Di HUD, lencana streak baru muncul setelah
+  level pertama selesai (sebelum itu angka 0 terasa seperti teguran); streak yang putus tetap tampil sebagai 0.
 - Kalau pemain belum main hari ini dan streak-nya terancam putus, peta level menampilkan pesan lembut
   ("Main satu level hari ini supaya streak 12 hari kamu tidak putus").
 

@@ -30,6 +30,8 @@ Karakter sengaja berupa benda, bukan makhluk bernyawa.
 
 Ditulis sebagai CSS variables di `src/app/globals.css`, dan dipetakan ke Tailwind 4 lewat `@theme inline`
 (misalnya `bg-surface`, `text-ink`, `text-accent`). Komponen **hanya** boleh memakai token, tidak boleh memakai hex langsung.
+Satu pengecualian: logo "G" Google di tombol Google memakai warna aslinya, dari file statis `public/brand/google-g.svg`
+(tanda merek, bukan warna tema).
 
 | Token | Fajar | Malam | Arcade · day | Arcade · night |
 |---|---|---|---|---|
@@ -134,21 +136,23 @@ setelah padding), `max-w-app` 72rem (1152 px). Breakpoint: `md` 768 px dan `lg` 
 | `Button` | primary (accent), secondary (surface), ghost, danger (`--danger`, teks `--surface`; hanya untuk langkah terakhir yang tidak bisa dibatalkan, misalnya "Hapus akun permanen"); disabled; loading | Arcade: sudut 0, border 3 px, bayangan kotak yang "turun" saat ditekan. Loading memakai `aria-disabled` + `aria-busy` (bukan `disabled`), jadi fokus tidak hilang dan klik/Enter diabaikan |
 | `Card` | default, highlighted | |
 | `TextField` | normal, hint, error | Label selalu terlihat. Galat di bawah field (`role="alert"`, ditautkan lewat `aria-describedby` sebelum hint), `aria-invalid`, border `--danger`. Hanya di atas `--surface`. Tinggi minimal 44 px. Border input memakai `--ink-muted` di semua tema, karena `--surface-border` (hitam) hampir tidak terlihat di atas surface Arcade malam |
-| `HUD` | dengan/tanpa streak, dengan/tanpa `nav` | Streak memakai ikon api SVG, bukan emoji. `nav` (SiteNav) di baris kedua di HP, sebaris dengan judul dari `lg` |
-| `LevelMap` / `LevelNode` | locked (gembok), trial-locked (gembok + "Daftar"), open, completed (centang + ikon buku funfact), current (berdenyut pelan) | Dikelompokkan per bab, dengan judul bab |
+| `HUD` | dengan/tanpa streak, dengan/tanpa `nav` | Streak memakai ikon api SVG, bukan emoji; tidak tampil sebelum level pertama selesai (`badgeStreak`). Judul 16 px di HP, 24 px dari `lg`. `nav` (SiteNav) di baris kedua di HP, sebaris dengan judul dari `lg` |
+| `LevelMap` / `LevelNode` | locked (gembok), open, completed (centang + ikon buku funfact), current (berdenyut pelan) | Dikelompokkan per bab, dengan judul bab. Di atasnya kartu `highlighted` ke level berikutnya ("Mulai dari sini" / "Lanjut main" + tombol "Main"), atau `TrialGate` "trial-done" untuk tamu yang selesai masa coba. Level tamu setelah masa coba: judul saja (teks kecil `--ink-muted`, tanpa gembok per baris) dan satu tombol secondary "Daftar, buka N level" per bab. Judul level boleh dua baris |
+| `StartHint` | dengan/tanpa catatan mikrofon | Di atas Mulai sebelum level dimulai: cara membaca dan jumlahnya dari data level. Catatan izin mikrofon (ikon perisai) hanya selama situs belum memegang izin (Permissions API; tidak diketahui = tampil) |
 | `ProgressTrack` + `Character` | per tema | Karakter maju `index / total` dari lebar lintasan |
 | `DzikirDisplay` | single, multi-step, segmented | |
 | `Counter` | normal, selesai | `aria-live="polite"`, diumumkan tiap 1 bacaan untuk target ≤ 33, dan tiap 10 untuk target lebih besar |
 | `MicIndicator` | idle, downloading ("Memuat pengenal suara…" + persen), loading-model, listening (ikut rms), paused, denied, mic-lost, unsupported, error | Teks status selalu ada, bukan cuma warna |
 | `FirstLoadNotice` | tampil dari Mulai sampai mendengarkan, hanya saat model belum di cache | "Mohon bersabar": pertama kali main butuh waktu memuat agak lama, berikutnya lebih cepat. Garis progres ikut unduhan (dekoratif; persen ada di `MicIndicator`). Tanpa ukuran unduhan |
 | `FunfactCard` | normal, dengan catatan "target game" | Isi: judul, faedah, rujukan (kecil), tombol lanjut/ulangi |
-| `TrialGate` | ajakan daftar setelah Lv 3 / di Lv 4 | "Progres kamu ikut tersimpan" |
+| `TrialGate` | ajakan daftar setelah Lv 3 / di atas peta setelah masa coba ("trial-done", tanpa "Nanti saja") / di Lv 4 | "Progres kamu ikut tersimpan" |
 | `ThemePicker` | 4 pilihan dengan pratinjau mini | Tamu juga bisa |
 | `Avatar` | foto, default (inisial di atas warna tema) | Inisial = huruf pertama nickname, `--on-accent` di atas `--accent`; tanpa nickname: ikon orang. Bentuk ikut `--radius-control` (bulat di Fajar, sudut membulat di Malam, kotak di Arcade). Foto memakai `alt="Foto profil {nickname}"`, inisial `aria-hidden` karena nickname selalu tampil di sebelahnya. Foto hanya untuk profil milik sendiri |
 | `CooldownButton` | aktif, terkunci + tanggal tersedia | Terkunci: `aria-disabled` (tetap bisa difokus, klik diabaikan) dan di bawahnya "Bisa diganti lagi pada {tanggal}" yang ditautkan lewat `aria-describedby`. Kalau server menjawab `COOLDOWN`, pesan server yang dipakai |
 | `LeaderboardRow` | biasa, "kamu", top 3 | Peringkat, avatar inisial (tanpa foto), nickname, total bacaan kecil di bawahnya (penentu kalau seri), dan streak (ikon api, angka, "hari"). Top 3 (hanya kalau streak yang tampil > 0): lencana peringkat bergaris + ikon penghargaan. "Kamu": label "Kamu" (`--on-accent` di atas `--accent`) + latar `--accent` tipis. Jadi tidak hanya dibedakan warna. Pembaca layar mendengar "Peringkat N", nickname, "Streak N hari", dan total bacaan |
 | `SiteNav` | item aktif (`aria-current="page"`), biasa | Lewat prop `nav` di HUD: di bawah judul di HP, sebaris dari `lg` (ikon dan label sebaris, tinggi 44 px). Di peta, leaderboard, profil, dan Tentang: Peta, Leaderboard, Profil (tamu: Daftar), Tentang. Ikon + label teks, tinggi 56 px; item aktif berupa ubin `--surface` dengan bayangan kartu. Kolom Leaderboard lebih lebar supaya labelnya satu baris di 360 px. Hanya memakai `useAuth`, tanpa Firestore; slot akun dikosongkan sampai status login diketahui |
-| `HomeAccountLinks` | tamu: "Masuk" (ghost) + "Daftar" (secondary); terdaftar: "Profil"; belum diketahui: ruang kosong | Di bilah atas beranda. Hanya `useAuth`, tanpa Firestore |
+| `HomeAccountLinks` | tamu dan belum diketahui: "Masuk" (ghost) + "Daftar" (secondary); terdaftar: "Profil" | Di bilah atas beranda. Langsung tampil, tidak menunggu login tamu lewat jaringan; berganti ke "Profil" begitu pemain terdaftar diketahui. Hanya `useAuth`, tanpa Firestore |
+| Tombol Google | "Daftar dengan Google" / "Masuk dengan Google" (secondary) | Dengan logo "G" Google dalam warna aslinya, dari `public/brand/google-g.svg` (tanda merek, satu-satunya warna di luar token) |
 | `Toast` | info, sukses, error | |
 | Saklar "Suara finis" | layar selesai (tombol ghost kecil, `role="switch"`, ikon speaker + "Nyala"/"Mati"), profil (saklar seperti "Sembunyikan aku") | Status tidak hanya lewat warna: ikon dan kata berganti. Tersimpan di browser saja |
 | `ReadPageFrame` | /tentang, /privasi | Halaman baca: HUD (kembali ke beranda), teks di atas langit dalam kolom `max-w-read`, judul bagian `text-xl`, tautan bergaris bawah. Data berulang (daftar level per bab) di atas `Card`; teks biasa tidak dibungkus kartu |

@@ -3,15 +3,17 @@ import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-type TrialGateProps = { variant: "after-level-3" | "locked" };
+type TrialGateProps = { variant: "after-level-3" | "trial-done" | "locked" };
 
 const HEADINGS: Record<TrialGateProps["variant"], string> = {
   "after-level-3": "Tiga level percobaan sudah selesai",
+  "trial-done": "Tiga level percobaan sudah selesai",
   locked: "Level ini untuk pemain terdaftar",
 };
 
 /**
- * Invitation to register (always /daftar): after the last trial level, or when a guest opens a level past the trial.
+ * Invitation to register (always /daftar): after the last trial level, on top of the map once the trial is done, or
+ * when a guest opens a level past the trial.
  * A player who already has an account can sign in instead, which merges this device's guest progress.
  */
 export function TrialGate({ variant }: TrialGateProps) {

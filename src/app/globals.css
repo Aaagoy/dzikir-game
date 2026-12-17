@@ -232,6 +232,12 @@ dialog::backdrop {
     color: var(--ink);
   }
 
+  /* No lone word on a paragraph's last line (browsers without `pretty` simply wrap as before). */
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;

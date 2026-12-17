@@ -24,6 +24,14 @@ export function displayStreak(s: Streak, today: string): number {
   return s.lastActiveDate === today || s.lastActiveDate === addDays(today, -1) ? s.current : 0;
 }
 
+/**
+ * Streak for the badge in the top bar: none before the first finished level (a "0" there reads as a scolding to someone
+ * who has not played yet), else the streak to show.
+ */
+export function badgeStreak(s: Streak, today: string): number | undefined {
+  return s.best === 0 ? undefined : displayStreak(s, today);
+}
+
 /** True when the streak is alive but today has no completed level yet. */
 export function streakAtRisk(s: Streak, today: string): boolean {
   return s.lastActiveDate === addDays(today, -1) && s.current > 0;

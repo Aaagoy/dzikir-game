@@ -3,6 +3,8 @@ import { Pixels } from "./pixels";
 import { themesToRender } from "./theme-gate";
 
 const LAYER = "pointer-events-none absolute inset-0";
+/** Clouds and stars keep to the first screen: on a long page (home) a percentage of the whole height lands behind text. */
+const SKY = "pointer-events-none absolute inset-x-0 top-0 h-dvh max-h-[56rem]";
 
 const CLOUD = "M18 44 C6 44 2 34 10 28 C8 16 24 10 34 18 C38 6 60 2 70 14 C80 8 96 12 96 26 C110 24 118 36 110 44 Z";
 
@@ -13,7 +15,7 @@ function SoftClouds({ className }: { className: string }) {
     "left-[58%] top-[30%] w-14 opacity-60",
   ];
   return (
-    <div className={`${LAYER} ${className}`}>
+    <div className={`${SKY} ${className}`}>
       {clouds.map((c) => (
         <svg key={c} viewBox="0 0 120 48" aria-hidden="true" focusable="false" className={`absolute ${c}`}>
           <path d={CLOUD} className="fill-surface" />
@@ -43,7 +45,7 @@ const STARS: readonly [number, number, string, string][] = [
 
 function StarsAndMoon({ className }: { className: string }) {
   return (
-    <div className={`${LAYER} ${className}`}>
+    <div className={`${SKY} ${className}`}>
       {STARS.map(([left, top, size, opacity]) => (
         <span
           key={`${left}-${top}`}
@@ -64,11 +66,13 @@ function PixelSky({ className }: { className: string }) {
   const clouds = ["left-[5%] top-[8%] w-24", "right-[8%] top-[17%] w-16", "left-[52%] top-[32%] w-12"];
   return (
     <div className={`${LAYER} ${className}`}>
-      {clouds.map((c) => (
-        <svg key={c} viewBox="0 0 12 4" aria-hidden="true" focusable="false" shapeRendering="crispEdges" className={`absolute ${c}`}>
-          <Pixels rows={PIXEL_CLOUD} fills={{ "#": "fill-surface" }} />
-        </svg>
-      ))}
+      <div className={SKY}>
+        {clouds.map((c) => (
+          <svg key={c} viewBox="0 0 12 4" aria-hidden="true" focusable="false" shapeRendering="crispEdges" className={`absolute ${c}`}>
+            <Pixels rows={PIXEL_CLOUD} fills={{ "#": "fill-surface" }} />
+          </svg>
+        ))}
+      </div>
       <div className="absolute inset-x-0 bottom-0 h-12 border-t-(length:--border-width) border-surface-border bg-ground" />
     </div>
   );

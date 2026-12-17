@@ -142,6 +142,7 @@ src/
     speech/recorder.ts              getUserMedia + AudioWorklet
     speech/engine-client.ts         Pembungkus komunikasi dengan worker
     speech/model-cache.ts           Unduh + simpan model di Cache Storage
+    speech/use-mic-permission.ts    Hook: apakah situs sudah memegang izin mikrofon (Permissions API, hanya membaca)
     speech/protocol.ts              Tipe pesan main thread <-> worker
     speech/resample.ts              Resample 44,1/48 kHz -> 16 kHz (di worker)
     speech/support.ts               Cek WASM SIMD, AudioWorklet, getUserMedia

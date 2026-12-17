@@ -29,9 +29,12 @@ describe("HomeAccountLinks", () => {
     expect(links()).toEqual([["Profil", "/profil"]]);
   });
 
-  it("shows no link until the sign-in state is known, so nothing changes under the pointer", () => {
+  it("shows Masuk and Daftar at once, before the guest sign-in has answered", () => {
     fake.auth = { uid: null, isGuest: true, ready: false };
     render(<HomeAccountLinks />);
-    expect(links()).toEqual([]);
+    expect(links()).toEqual([
+      ["Masuk", "/masuk"],
+      ["Daftar", "/daftar"],
+    ]);
   });
 });

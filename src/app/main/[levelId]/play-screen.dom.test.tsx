@@ -424,6 +424,40 @@ describe("PlayScreen", () => {
     await waitFor(() => expect(fake.apiPost.mock.calls.filter(([path]) => path === "/api/runs")).toHaveLength(2));
   });
 
+  it("says what to read and how often before Mulai, and that the voice stays on the device", async () => {
+    const user = userEvent.setup();
+    render(<PlayScreen levelId={1} />);
+    expect(screen.getByText("Tekan Mulai, lalu baca dzikir di atas dengan suara, 33 kali.")).toBeTruthy();
+    expect(screen.getByText(/Browser akan meminta izin mikrofon\. Suaramu diolah di perangkat ini/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mulai" }));
+    await waitFor(() => expect(fake.client.start).toHaveBeenCalled());
+    expect(screen.queryByText(/Tekan Mulai/)).toBeNull();
+    expect(screen.queryByText(/Browser akan meminta izin mikrofon/)).toBeNull();
+  });
+
+  it("does not mention the mic prompt when the site already holds the permission", async () => {
+    const query = vi.fn(async () => ({ state: "granted", addEventListener() {}, removeEventListener() {} }));
+    Object.defineProperty(navigator, "permissions", { value: { query }, configurable: true });
+    try {
+      render(<PlayScreen levelId={1} />);
+      await waitFor(() => expect(screen.queryByText(/Browser akan meminta izin mikrofon/)).toBeNull());
+      expect(query).toHaveBeenCalledWith({ name: "microphone" });
+      expect(screen.getByText(/Tekan Mulai/)).toBeTruthy();
+    } finally {
+      Reflect.deleteProperty(navigator, "permissions");
+    }
+  });
+
+  it("offers Muat ulang, not Lanjut, when the mic is denied, with the steps one per line", async () => {
+    await startLevel(1);
+    emit("denied");
+    expect(screen.getByText("Mikrofon tidak diizinkan.")).toBeTruthy();
+    expect(screen.getByText(/^Di komputer:/)).toBeTruthy();
+    expect(screen.getByText(/^Di Android:/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Muat ulang" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Lanjut" })).toBeNull();
+  });
+
   it("pauses the mic and resumes from the count so far", async () => {
     const user = await startLevel(1);
     emit("listening", { type: "hit", stepId: "lv1-tasbih", count: 5 });

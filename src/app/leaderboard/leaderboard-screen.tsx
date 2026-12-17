@@ -192,7 +192,7 @@ function MyPosition({ me, nickname, stale, onRetry }: MyPositionProps) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="px-1 pt-2 text-base font-bold text-ink theme-arcade:font-pixel theme-arcade:text-sm">
+      <h2 id={headingId} className="px-1 pt-2 text-lg font-bold text-ink theme-arcade:font-pixel theme-arcade:text-base">
         Posisi kamu
       </h2>
       {stale && <StaleNote />}

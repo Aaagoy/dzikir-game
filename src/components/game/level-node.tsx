@@ -42,7 +42,7 @@ export function LevelNode({ level, state, onOpenFunfact }: LevelNodeProps) {
         )}
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className={`truncate text-sm font-semibold ${state === "locked" ? "text-ink-muted" : "text-ink"}`}>{label}</span>
+        <span className={`line-clamp-2 text-sm leading-snug font-semibold ${state === "locked" ? "text-ink-muted" : "text-ink"}`}>{label}</span>
         <span className={`text-xs ${state === "current" ? "font-semibold text-ink" : "text-ink-muted"}`}>{STATUS[state]}</span>
       </span>
     </>

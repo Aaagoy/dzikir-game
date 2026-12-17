@@ -150,10 +150,10 @@ describe("MapScreen", () => {
     expect(screen.queryByRole("link", { name: /^Lv 1 ·/ })).toBeNull();
   });
 
-  it("opens Lv 1 for a brand-new guest with streak 0", () => {
+  it("opens Lv 1 for a brand-new guest, with no streak badge before the first finish", () => {
     render(<MapScreen />);
     expect(screen.getByRole("link", { name: /^Lv 1 ·/ }).getAttribute("href")).toBe("/main/1");
-    expect(screen.getByText("Streak 0 hari")).toBeTruthy();
+    expect(screen.queryByText(/^Streak/)).toBeNull();
     expect(screen.queryByText(/supaya streak/)).toBeNull();
   });
 
