@@ -191,17 +191,43 @@ describe("MapScreen", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("remembers on this browser that the player has progress, so the home page leads to the map", () => {
+    localStorage.clear();
+    render(<MapScreen />);
+    expect(localStorage.getItem("jariyah:played")).toBeNull();
+    cleanup();
+    fake.player = { player: guest({ completedIds: [1] }), loading: false, error: false };
+    render(<MapScreen />);
+    expect(localStorage.getItem("jariyah:played")).toBe("1");
+    localStorage.clear();
+  });
+
   it("says so when the guest sign-in failed", () => {
     fake.auth = { ...fake.auth, uid: null };
     fake.player = { player: null, loading: false, error: false };
     render(<MapScreen />);
     expect(screen.getByRole("alert").textContent).toContain("Tidak bisa masuk sebagai tamu");
+    expect(screen.getByRole("button", { name: "Muat ulang" })).toBeTruthy();
+  });
+
+  it("offers a reload when the map is still loading after 15 s, and not before", () => {
+    vi.useFakeTimers();
+    fake.auth = { ...fake.auth, ready: false };
+    fake.player = { player: null, loading: true, error: false };
+    render(<MapScreen />);
+    act(() => vi.advanceTimersByTime(14_000));
+    expect(screen.getByText("Memuat peta level…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Muat ulang" })).toBeNull();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByRole("alert").textContent).toBe("Peta level belum termuat juga. Muat ulang halaman untuk mencoba lagi.");
+    expect(screen.getByRole("button", { name: "Muat ulang" })).toBeTruthy();
+    expect(screen.queryByText("Memuat peta level…")).toBeNull();
   });
 
   it("says progress could not be loaded instead of showing an empty map", () => {
     fake.player = { player: null, loading: false, error: true };
     render(<MapScreen />);
-    expect(screen.getByRole("alert").textContent).toBe("Tidak bisa memuat progres. Periksa koneksi, lalu muat ulang.");
+    expect(screen.getByRole("alert").textContent).toBe("Tidak bisa memuat progres. Muat ulang halaman. Kalau masih gagal, periksa koneksi internet.");
     expect(screen.queryByRole("link", { name: /^Lv 1 ·/ })).toBeNull();
     expect(screen.queryByText("Memuat peta level…")).toBeNull();
   });

@@ -45,6 +45,7 @@ import { createRecorder } from "@/lib/speech/recorder";
 import { checkSupport, type UnsupportedReason } from "@/lib/speech/support";
 import { useMicPermissionGranted } from "@/lib/speech/use-mic-permission";
 import { playFinishChime, prepareFinishChime, releaseFinishChime, useFinishSound } from "@/lib/sound/finish-chime";
+import { markPlayed } from "@/lib/play-history";
 import { useWibToday } from "@/lib/time/use-wib-today";
 
 /** The plane reaches the finish before the funfact card rises (DESIGN-SYSTEM §8). */
@@ -79,7 +80,7 @@ const MIC_DENIED_LINES = [
 /** Client-side code: no user, and signing in as a guest failed again (`getIdToken` threw `SignInError`). */
 const SIGN_IN_FAILED = "SIGN_IN_FAILED";
 /** Same words as the map's sign-in failure: only a reload helps. */
-const SIGN_IN_FAILED_TEXT = "Tidak bisa masuk sebagai tamu. Periksa koneksi internet, lalu muat ulang halaman.";
+const SIGN_IN_FAILED_TEXT = "Tidak bisa masuk sebagai tamu. Muat ulang halaman. Kalau masih gagal, periksa koneksi internet.";
 
 const START_ERROR_TEXT: Record<string, string> = {
   NETWORK: "Tidak ada koneksi. Periksa internet, lalu coba lagi.",
@@ -254,7 +255,10 @@ function PlayLevel({ level }: { level: Level }) {
         delay(live.current.reduceMotion ? 0 : FINISH_MS),
       ]);
       // Recorded: the streak and total on the leaderboard changed, so the kept board is dropped (even if hidden meanwhile).
-      if (result.ok) clearLeaderboardCache();
+      if (result.ok) {
+        clearLeaderboardCache();
+        markPlayed(); // from now on the home page's "Main sekarang" leads to the map
+      }
       if (cancelled) return;
       dispatch(result.ok ? { type: "complete-ok", result: result.data } : { type: "complete-failed", code: result.error.code });
     })();
@@ -405,11 +409,11 @@ function PlayLevel({ level }: { level: Level }) {
                 variant="primary"
                 className="w-full"
                 onClick={onStart}
-                loading={preparing || state.phase === "starting"}
-                disabled={!ready}
+                // Until the sign-in is known: a spinner and words, not a faded button with no reason.
+                loading={!ready || preparing || state.phase === "starting"}
               >
-                <Play aria-hidden="true" className="size-5" />
-                Mulai
+                {ready && <Play aria-hidden="true" className="size-5" />}
+                {ready ? "Mulai" : "Menyiapkan…"}
               </Button>
             )}
 

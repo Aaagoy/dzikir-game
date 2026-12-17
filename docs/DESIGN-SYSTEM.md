@@ -122,7 +122,7 @@ setelah padding), `max-w-app` 72rem (1152 px). Breakpoint: `md` 768 px dan `lg` 
 | Halaman | HP | Laptop |
 |---|---|---|
 | Header (`HUD` + `SiteNav`) | judul di baris pertama, `SiteNav` ubin 56 px di baris kedua | satu baris selebar `max-w-app`: kembali, judul, tautan navigasi (ikon + label, 44 px), streak |
-| Beranda | bilah atas (nama + `HomeAccountLinks`), satu kolom, pesawat di lintasan sebagai ilustrasi | bilah atas sama; dua kolom dari `lg`: judul, teks, "Main sekarang", janji privasi di kiri, pratinjau layar main (Lv 1 dari isi level, lafal 56 px, hitungan, "Mendengarkan…") di kanan; "Pilih tema" empat kolom di bawahnya |
+| Beranda | bilah atas (nama + `HomeAccountLinks`), satu kolom: judul, dua paragraf, "Main sekarang" + kalimat batas tamu, pratinjau layar main ringkas (lafal 40 px, hitungan 32 px), janji privasi | bilah atas sama; dua kolom dari `lg`: judul, teks, "Main sekarang", janji privasi di kiri, pratinjau layar main (Lv 1 dari isi level, lafal 56 px, hitungan) di kanan; "Pilih tema" empat kolom di bawahnya. Pratinjau tanpa pil "Mendengarkan…", supaya tidak terlihat seperti mic menyala sebelum diizinkan |
 | Peta level | satu kolom | dua kolom koran dari `md` (Bab 1–2 lalu 3–4), tanpa celah di bawah bab yang pendek |
 | Layar main | satu kolom | lintasan dan bacaan di `max-w-read`, lafal 56 px dari `lg`, tombol tetap di kolom `max-w-phone` |
 | Leaderboard, Tentang, Privasi | satu kolom | `max-w-read` di tengah |

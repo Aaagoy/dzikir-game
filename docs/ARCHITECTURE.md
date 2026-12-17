@@ -55,12 +55,14 @@ Prinsip:
 ```
 src/
   app/
-    page.tsx                        Beranda (statis: tidak menunggu model atau Firestore; tombol Masuk/Daftar hanya membaca useAuth)
+    page.tsx                        Beranda (statis: tidak menunggu model atau Firestore; tombol Masuk/Daftar hanya membaca useAuth;
+                                    "Main sekarang" ke /main/1 atau /main menurut penanda lokal jariyah:played)
     layout.tsx                      Font, boot script tema, ThemeProvider + AuthProvider (login tamu otomatis)
     dev/recognizer/page.tsx         Halaman debug pengenal suara (404 di produksi)
     dev/components/page.tsx         Etalase komponen game per tema (404 di produksi)
     main/page.tsx                   Peta level (merender main/map-screen.tsx)
     main/map-screen.tsx             Client: HUD + streak, LevelMap, pesan streak hampir putus, funfact dalam <dialog>
+                                    Masih memuat setelah 15 dtk (MAP_LOAD_TIMEOUT_MS, useTimedOut): pesan + tombol "Muat ulang"
     main/[levelId]/page.tsx         Layar main: generateStaticParams 1–20, id lain notFound(); params dibaca di <Suspense>
     main/[levelId]/play-screen.tsx  Client: useReducer(playReducer) + satu RecognizerClient; fase reducer -> start/stop
                                     pengenal suara dan POST /api/runs, /api/runs/{runId}/complete; fase done -> suara
@@ -259,7 +261,8 @@ Firebase serta Vercel menurut kebijakan mereka, tapi tidak disimpan Jariyah), lo
 di versi ini.
 
 Di browser (bukan Firestore): `localStorage["jariyah:theme"]` (§8), `localStorage["jariyah:sound"]` (saklar suara finis,
-`"on" | "off"`, default `"on"`, tidak ikut akun), `sessionStorage["jariyah:account-flash"]` (pesan sekali tampil), sesi
+`"on" | "off"`, default `"on"`, tidak ikut akun), `localStorage["jariyah:played"]` (`"1"` setelah level selesai atau
+saat peta menampilkan progres; hanya menentukan tujuan "Main sekarang" di beranda, `src/lib/play-history.ts`), `sessionStorage["jariyah:account-flash"]` (pesan sekali tampil), sesi
 Firebase Auth, dan model di Cache Storage `tilawa-model-v1` (§7.3). Halaman `/privasi` menjelaskan semua ini dengan
 bahasa umum, tanpa nama teknologi, penyedia, atau kunci penyimpanan; kalau data yang disimpan berubah, halaman itu ikut
 diubah.

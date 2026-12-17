@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getLevel } from "@/content/levels";
 import type { Level } from "@/content/types";
 import Link from "next/link";
@@ -16,7 +16,12 @@ import { useAccountFlash } from "@/lib/firebase/use-account-flash";
 import { usePlayer } from "@/lib/firebase/use-player";
 import { badgeStreak, streakAtRisk } from "@/lib/game/streak";
 import { useApplyAccountTheme } from "@/lib/theme/use-account-theme";
+import { markPlayed } from "@/lib/play-history";
+import { useTimedOut } from "@/lib/use-timed-out";
 import { useWibToday } from "@/lib/time/use-wib-today";
+
+/** After this long on the skeleton (a guest sign-in or a progress read that never answers), offer a reload. */
+export const MAP_LOAD_TIMEOUT_MS = 15_000;
 
 /**
  * The level map with the player's streak. The device clock is used only to show the streak status (re-read every
@@ -31,11 +36,18 @@ export function MapScreen() {
   // A one-time message from an account page ("Progres tamu digabung ke akunmu"), read once per visit to the map.
   const [flash, dismissFlash] = useAccountFlash();
 
+  // Progress from before this browser kept the flag, or from another device: "Main sekarang" leads here from now on.
+  const hasProgress = (player?.completedIds.length ?? 0) > 0;
+  useEffect(() => {
+    if (hasProgress) markPlayed();
+  }, [hasProgress]);
+
   // Next keeps a left page in <Activity mode="hidden">: forget the open funfact so it is not shown again on return.
   useLayoutEffect(() => {
     return () => setFunfactLevel(null);
   }, []);
 
+  const stalled = useTimedOut(!ready || loading, MAP_LOAD_TIMEOUT_MS);
   const streak = player && today ? badgeStreak(player.streak, today) : undefined;
   const atRisk = player && today ? streakAtRisk(player.streak, today) : false;
 
@@ -48,12 +60,14 @@ export function MapScreen() {
             {flash.message}
           </Toast>
         )}
-        {!ready || loading ? (
+        {stalled ? (
+          <LoadProblem>Peta level belum termuat juga. Muat ulang halaman untuk mencoba lagi.</LoadProblem>
+        ) : !ready || loading ? (
           <MapSkeleton />
         ) : uid && error ? (
-          <Toast kind="error">Tidak bisa memuat progres. Periksa koneksi, lalu muat ulang.</Toast>
+          <LoadProblem>Tidak bisa memuat progres. Muat ulang halaman. Kalau masih gagal, periksa koneksi internet.</LoadProblem>
         ) : !uid || !player ? (
-          <Toast kind="error">Tidak bisa masuk sebagai tamu. Periksa koneksi internet, lalu muat ulang halaman.</Toast>
+          <LoadProblem>Tidak bisa masuk sebagai tamu. Muat ulang halaman. Kalau masih gagal, periksa koneksi internet.</LoadProblem>
         ) : (
           <>
             {/* Registered (the snapshot too, not one left from before linking) but no nickname yet. */}
@@ -67,6 +81,18 @@ export function MapScreen() {
       </div>
       {funfactLevel && <FunfactDialog level={funfactLevel} onClose={() => setFunfactLevel(null)} />}
     </main>
+  );
+}
+
+/** Why the map is not there, and the one thing that helps: a reload. */
+function LoadProblem({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto flex w-full max-w-phone flex-col gap-3">
+      <Toast kind="error">{children}</Toast>
+      <Button variant="primary" className="w-full" onClick={() => window.location.reload()}>
+        Muat ulang
+      </Button>
+    </div>
   );
 }
 

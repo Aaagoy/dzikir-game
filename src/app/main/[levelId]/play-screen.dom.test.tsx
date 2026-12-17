@@ -262,6 +262,9 @@ describe("PlayScreen", () => {
     expect(screen.queryByText(/Tiga level percobaan/)).toBeNull();
     // The streak and total changed: a kept leaderboard read is dropped, so /leaderboard reads again.
     expect(fake.clearLeaderboardCache).toHaveBeenCalledTimes(1);
+    // From now on the home page's "Main sekarang" leads to the map.
+    expect(localStorage.getItem("jariyah:played")).toBe("1");
+    localStorage.removeItem("jariyah:played");
   });
 
   it("chime plays after stop, only on done", async () => {
@@ -398,7 +401,7 @@ describe("PlayScreen", () => {
     render(<PlayScreen levelId={1} />);
     await user.click(screen.getByRole("button", { name: "Mulai" }));
     expect(
-      await screen.findByText("Tidak bisa masuk sebagai tamu. Periksa koneksi internet, lalu muat ulang halaman."),
+      await screen.findByText("Tidak bisa masuk sebagai tamu. Muat ulang halaman. Kalau masih gagal, periksa koneksi internet."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Coba lagi" })).toBeNull();
     expect(fake.apiPost).not.toHaveBeenCalled();
@@ -433,6 +436,16 @@ describe("PlayScreen", () => {
     await waitFor(() => expect(fake.client.start).toHaveBeenCalled());
     expect(screen.queryByText(/Tekan Mulai/)).toBeNull();
     expect(screen.queryByText(/Browser akan meminta izin mikrofon/)).toBeNull();
+  });
+
+  it("shows 'Menyiapkan…' on the busy start button until the sign-in is known, and starts nothing", async () => {
+    fake.auth = { ...fake.auth, ready: false };
+    const user = userEvent.setup();
+    render(<PlayScreen levelId={1} />);
+    const button = screen.getByRole("button", { name: "Menyiapkan…" });
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    await user.click(button);
+    expect(fake.apiPost).not.toHaveBeenCalled();
   });
 
   it("does not mention the mic prompt when the site already holds the permission", async () => {

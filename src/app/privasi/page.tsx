@@ -87,6 +87,7 @@ export default function PrivacyPage() {
           <li>Pilihan tema dan saklar Suara finis.</li>
           <li>Sesi login, supaya kamu tetap masuk, juga sebagai tamu.</li>
           <li>Data pengenal suara, supaya level berikutnya bisa dimulai lebih cepat.</li>
+          <li>Tanda bahwa kamu sudah pernah menyelesaikan level, supaya Main sekarang membawamu ke peta level.</li>
           <li>Pesan sekali tampil setelah masuk atau hapus akun. Pesan ini hilang saat tab ditutup.</li>
         </ReadList>
         <p>
@@ -125,7 +126,7 @@ export default function PrivacyPage() {
       </ReadSection>
 
       <p className="text-sm text-ink-muted">
-        Kalau kebijakan ini berubah, halaman ini diperbarui. Terakhir diperbarui 15 Desember 2026.
+        Kalau kebijakan ini berubah, halaman ini diperbarui. Terakhir diperbarui 17 Desember 2026.
       </p>
     </ReadPageFrame>
   );

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { CompleteProfileForm } from "@/app/lengkapi-profil/complete-profile-form";
+import { LEVELS } from "@/content/levels";
 import {
   AccountRedirecting,
   emailError,
@@ -152,7 +153,9 @@ export function RegisterForm() {
   return (
     <>
       <Card className="flex flex-col gap-5">
-        <p className="text-base leading-relaxed">Progres yang sudah kamu kumpulkan sebagai tamu ikut pindah ke akunmu.</p>
+        <p className="text-base leading-relaxed">
+          {`Dengan akun, semua ${LEVELS.length} level terbuka, kamu tampil di leaderboard, dan bisa masuk dari perangkat lain. Progres yang sudah kamu kumpulkan sebagai tamu ikut pindah ke akunmu.`}
+        </p>
         <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
           <NicknameField
             ref={nicknameRef}
